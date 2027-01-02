@@ -7,7 +7,7 @@
  * initial JavaScript.
  */
 import { Skeleton } from '@/components/ui/skeleton';
-import { VerdictSkeleton } from '@/components/ui/tile-grid-skeleton';
+import { VerdictSkeleton } from '@/components/ui/verdict-skeleton';
 
 const COLUMNS = Array.from({ length: 12 }, (_, index) => index);
 const ROWS = Array.from({ length: 5 }, (_, index) => index);

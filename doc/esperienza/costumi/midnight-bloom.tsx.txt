@@ -1,6 +1,6 @@
 /** Notturno's parts (DESIGN.md → The Costume Rule): the page emblems, the hero curve's marks, the piece, the drawing beside an absence, the wait. */
 import { useId } from 'react';
-import { TILE_EYEBROW_CLASS } from '@/components/ui/tile';
+import { TILE_EYEBROW_CLASS } from '@/lib/constants/tileEyebrow';
 import { formatCurrency, formatPercentageIt } from '@/lib/utils/formatters';
 import { COSTUME_PAINT, paintAt, type CostumeParts, type CostumePieceProps } from '@/lib/constants/themeCostume';
 import { selectMonthMoon } from './midnight-bloom.piece';

@@ -9,7 +9,7 @@
  *
  * Seen red (2026-11-22) with the registry's Orbita emblem deleted, (2026-12-31) with `null` returned while the parts load.
  */
-import { render, waitFor } from '@testing-library/react';
+import { act, render, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/lib/firebase/config', () => ({ auth: { currentUser: null }, db: {} }));
@@ -19,7 +19,7 @@ vi.mock('@/lib/services/userPreferencesService', () => ({
   setUserPreferences: vi.fn(async () => undefined),
 }));
 
-import { ColorThemeProvider } from '@/contexts/ColorThemeContext';
+import { ColorThemeProvider, loadCostume } from '@/contexts/ColorThemeContext';
 import { CostumeScope } from '@/contexts/CostumeScopeContext';
 import { PageHeader } from '@/components/layout/PageHeader';
 import type { EmblemPage } from '@/lib/constants/themeCostume';
@@ -36,7 +36,9 @@ function renderHeader({ emblem, inScope = true }: { emblem?: EmblemPage; inScope
 
 /** The two arts, phone (18px) then desktop (22px), once the costume's module has arrived. */
 async function drawnEmblems(container: HTMLElement): Promise<SVGSVGElement[]> {
-  await waitFor(() => expect(container.querySelectorAll('svg[aria-hidden="true"]')).toHaveLength(2));
+  // The module brings the Panoramica's bar too: its import is awaited, not timed.
+  await act(() => loadCostume('orbita'));
+  expect(container.querySelectorAll('svg[aria-hidden="true"]')).toHaveLength(2);
   return [...container.querySelectorAll<SVGSVGElement>('svg[aria-hidden="true"]')];
 }
 

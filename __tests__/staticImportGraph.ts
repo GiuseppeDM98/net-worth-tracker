@@ -31,12 +31,19 @@ function bindsTypesOnly(clause: string): boolean {
   return names.every((name) => name.startsWith('type '));
 }
 
+/** Each file read once per run: the walks of fifty routes share most of their modules, and on a loaded machine the rereads alone
+ *  passed a test's five seconds (2027-01-02). */
+const importsOf = new Map<string, string[]>();
+
 function staticImports(file: string): string[] {
+  const known = importsOf.get(file);
+  if (known) return known;
   const specifiers: string[] = [];
   for (const [, typeOnly, clause, from, sideEffect] of readFileSync(file, 'utf8').matchAll(IMPORT)) {
     if (sideEffect) specifiers.push(sideEffect);
     else if (!typeOnly && !bindsTypesOnly(clause)) specifiers.push(from);
   }
+  importsOf.set(file, specifiers);
   return specifiers;
 }
 

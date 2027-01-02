@@ -26,6 +26,9 @@
  * tooltip, nothing of it reaches the default theme, and a ring's ornament stays between its arcs and its figure. Seen red
  * that day with the gate stripped from the grid's rule (the default theme took the probe's grid), with the curves' rule
  * dropped, with the ring's attribute never written and with the mask's outer stop at 100 % (the ornament in the gaps between the arcs).
+ *
+ * The drawing in a wait (2027-01-01): skipped while no costume declares one. Seen that day on Orbita with five squares as
+ * art, green, and red with the motion query taken off the four animations.
  */
 import { expect, test } from '@playwright/test';
 import { restoreColorTheme, settle, setAccountColorTheme, startWith, styleOf } from './themeEgeo';
@@ -52,6 +55,7 @@ import { openReport, plant, rememberHeld, restoreHeld } from './consulenteReport
 import { afterIdle, atRest } from './atRest';
 import { BASE_EXPENSE_STATS, openOverview, patchOverview } from './overviewFixture';
 import { EGEO_COSTUME_SIGNATURE, holdChunks, probeChunks } from './chunkProbe';
+import { COLOR_THEME_META } from '../lib/constants/colorTheme';
 
 test.describe.configure({ mode: 'serial', timeout: 120_000 });
 
@@ -346,6 +350,41 @@ test.describe('a costume’s drawings are fetched on demand', () => {
     await expect.poll(costume.pending).toBe(0);
     expect(await costume.matching()).toEqual([]);
   });
+});
+
+// The costumes whose registry declares a drawing in the wait: with none, the one test below says so and is skipped.
+const DRAWN_WAITS = COSTUMES.filter((costume) => COLOR_THEME_META[costume].costume?.waitArt);
+
+test.describe('a costume’s drawing in a wait', () => {
+  test.skip(DRAWN_WAITS.length === 0, 'no costume declares a drawing in the wait');
+
+  for (const costume of DRAWN_WAITS.length > 0 ? DRAWN_WAITS : ['none' as const]) {
+    test(`${costume}: beside the verdict’s bars from 768 up, none on a phone, still where motion is reduced`, async ({ page }) => {
+      if (costume === 'none') return;
+      await setAccountColorTheme(costume);
+      await startWith(page, costume, 'light');
+      // Never answered: the page waits for as long as the test looks.
+      await page.route('**/api/dashboard/overview*', () => {});
+      await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
+      const wait = page.getByRole('status', { name: 'Caricamento' }).locator('[data-costume-wait]');
+      const steps = wait.locator('.costume-wait-step');
+      await expect(steps).toHaveCount(5, { timeout: 45_000 });
+      const running = () => steps.evaluateAll((nodes) => nodes.map((node) => node.getAnimations().length));
+      const lit = () => steps.evaluateAll((nodes) => nodes.map((node) => getComputedStyle(node).opacity));
+
+      await expect(wait).toBeVisible();
+      await expect.poll(running).toEqual([0, 1, 1, 1, 1]);
+      await page.setViewportSize({ width: 768, height: 1024 });
+      await expect(wait).toBeVisible();
+      await page.setViewportSize({ width: 390, height: 844 });
+      await expect(wait).toBeHidden();
+
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await expect.poll(running).toEqual([0, 0, 0, 0, 0]);
+      expect(await lit()).toEqual(['1', '1', '1', '0', '0']);
+    });
+  }
 });
 
 test.describe('the contract paints what a costume declares', () => {

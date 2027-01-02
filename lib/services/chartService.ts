@@ -27,6 +27,7 @@ import { calculateAssetValue, calculateTotalValue } from './assetService';
 import { calculateCurrentAllocation } from './assetAllocationService';
 import { getAssetClassColor, getChartColor } from '@/lib/constants/colors';
 import { getItalyYear, getItalyMonth } from '@/lib/utils/dateHelpers';
+import { netWorthChangePct } from '@/lib/utils/cents';
 import { getAssetDisplayTicker } from '@/lib/utils/assetDisplay';
 import { formatNumberIt, formatPercentageIt } from '@/lib/utils/formatters';
 
@@ -369,7 +370,8 @@ export function formatCurrencyCompact(value: number): string {
 export function prepareYoYVariationData(snapshots: MonthlySnapshot[]): {
   year: string;
   variation: number;
-  variationPercentage: number;
+  /** `null` from a snapshot at or below zero (`netWorthChangePct`). */
+  variationPercentage: number | null;
   startValue: number;
   endValue: number;
   /** The snapshot the year is measured FROM (December of the previous year, or the year's first snapshot). */
@@ -393,7 +395,7 @@ export function prepareYoYVariationData(snapshots: MonthlySnapshot[]): {
   const yoyData: {
     year: string;
     variation: number;
-    variationPercentage: number;
+    variationPercentage: number | null;
     startValue: number;
     endValue: number;
     baseline: { year: number; month: number };
@@ -418,7 +420,7 @@ export function prepareYoYVariationData(snapshots: MonthlySnapshot[]): {
       const startValue = startSnapshot.totalNetWorth;
       const endValue = lastSnapshot.totalNetWorth;
       const variation = endValue - startValue;
-      const variationPercentage = startValue > 0 ? (variation / startValue) * 100 : 0;
+      const variationPercentage = netWorthChangePct(startValue, variation);
 
       yoyData.push({
         year: year.toString(),

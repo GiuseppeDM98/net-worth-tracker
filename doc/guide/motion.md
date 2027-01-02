@@ -60,7 +60,9 @@
   or at the call site; verify it is wired (`tsc` does not catch an unused component); validate motion in a production
   build (mobile CPU is ~3-5× tighter). The skeleton is a WAIT, never a failure (→ `doc/guide/stati.md`). **Every
   looping animation carries `motion-safe:`** — Tailwind's `animate-pulse` does not, which is why the ONE placeholder
-  is `components/ui/skeleton.tsx`; `animate-spin` is the deliberate exception (a spinner IS «in flight»). Less motion
+  is `components/ui/skeleton.tsx`; `animate-spin` is the deliberate exception (a spinner IS «in flight»). A costume's wait, like the
+  Assistente's waiting phrase, is a loop written in CSS inside `@media (prefers-reduced-motion: no-preference)`, and its still form is a
+  drawing, not a blank (2027-01-01, `__tests__/themeCostume.test.ts`). Less motion
   never removes CONTENT (the `SavingsRateBadge` entry in doc/guide/panoramica.md).
 
 ## Per-page blind spots

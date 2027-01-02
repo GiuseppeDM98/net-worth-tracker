@@ -1,5 +1,5 @@
 /** Neon's parts (DESIGN.md → The Costume Rule): the page emblems, the hero curve's marks, the piece, the drawing beside an absence, the wait. */
-import { TILE_EYEBROW_CLASS } from '@/components/ui/tile';
+import { TILE_EYEBROW_CLASS } from '@/lib/constants/tileEyebrow';
 import { useActiveAccount } from '@/contexts/ActiveAccountContext';
 import { useDeferredDailySnapshots } from '@/lib/hooks/useDeferredDailySnapshots';
 import { useMediaQuery } from '@/lib/hooks/useMediaQuery';

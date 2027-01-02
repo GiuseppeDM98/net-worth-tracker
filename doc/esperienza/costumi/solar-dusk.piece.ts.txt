@@ -6,8 +6,8 @@ const DAY_MS = 86_400_000;
 export interface YearArc {
   /** The share of the year behind at the end of today: the day of the year over the year's days, above 0 and up to 1. */
   travelled: number;
-  /** The year's change, the hero's own figure; `null` without a baseline. */
-  change: { value: number; percentage: number } | null;
+  /** The year's change, the hero's own figure; `null` without a baseline, no percentage from one at or below zero. */
+  change: { value: number; percentage: number | null } | null;
   /** «Al 27 agosto il sole ha percorso il 65% del suo arco: all'orizzonte di dicembre mancano 126 giorni.» */
   sentence: string;
 }

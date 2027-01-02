@@ -22,7 +22,8 @@
  * initial JavaScript (AGENTS.md § Dynamic Imports and Module Hygiene).
  */
 import { Skeleton } from '@/components/ui/skeleton';
-import { TileGridSkeleton, VerdictSkeleton } from '@/components/ui/tile-grid-skeleton';
+import { TileGridSkeleton } from '@/components/ui/tile-grid-skeleton';
+import { VerdictSkeleton } from '@/components/ui/verdict-skeleton';
 import { DIVIDENDS_SKELETON_CELLS, SPLIT_SKELETON_CELLS } from '@/lib/constants/cashflowTabSkeletons';
 
 export function DividendsTabSkeleton() {

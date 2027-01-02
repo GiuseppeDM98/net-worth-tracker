@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
+import { CostumeWait } from '@/components/ui/theme-costume';
+import { VerdictSkeleton } from '@/components/ui/verdict-skeleton';
 import {
   DEFAULT_SKELETON_CELLS,
   DEFAULT_SKELETON_LINES,
@@ -42,44 +44,6 @@ function SkeletonTile({ lines }: { lines: number }) {
   );
 }
 
-/** The headline's line of a verdict still to come — `PageVerdict` draws it too while `pending`. */
-export function VerdictSkeletonHeadline() {
-  return <Skeleton className="h-8 w-72" />;
-}
-
-/** The sentence's two lines of a verdict still to come. */
-export function VerdictSkeletonLines() {
-  return (
-    <>
-      <Skeleton className="h-4 w-full" />
-      <Skeleton className="h-4 w-3/4" />
-    </>
-  );
-}
-
-/**
- * The lines a verdict arrives on, alone — for a page that keeps its own controls mounted beside
- * them while it waits (Tracciamento's period picker: a new period is a new read, and the picker
- * that asked for it must keep its place and its focus). Silent like every `Skeleton`: the wait is
- * announced by the grid's `role="status"`.
- *
- * `axis`: a placeholder of the verdict's `axis` slot, under the headline's line as `PageVerdict`
- * puts it (DESIGN.md → Page Verdict) — the two lazy Cashflow tabs' fallbacks draw
- * their period control there since 2026-10-12 (`CashflowTabSkeletons.tsx`), so a deep link lands
- * on the same geometry the tab draws.
- */
-export function VerdictSkeleton({ className, axis }: { className?: string; axis?: ReactNode }) {
-  return (
-    // The same `page-verdict` name as `PageVerdict`: the page scene lands on these lines and the
-    // verdict arrives in place when the data does.
-    <div className={cn('flex max-w-[920px] flex-col gap-2', className)} style={{ viewTransitionName: 'page-verdict' }}>
-      <VerdictSkeletonHeadline />
-      {axis && <div className="desktop:hidden">{axis}</div>}
-      <VerdictSkeletonLines />
-    </div>
-  );
-}
-
 /**
  * The ONE loading state of a redesigned page: the verdict's two lines, then the tile grid
  * with the page's own spans and no numbers (DESIGN.md → §5 Tile Grid Skeleton). A page passes
@@ -100,7 +64,12 @@ export function TileGridSkeleton({
 }: TileGridSkeletonProps) {
   return (
     <div className={cn('space-y-4', className)} {...(silent ? { 'aria-hidden': true } : { role: 'status', 'aria-label': label })}>
-      {verdict && <VerdictSkeleton className="pt-1" axis={axis} />}
+      {verdict && (
+        <div className="flex items-end gap-6">
+          <VerdictSkeleton className="min-w-0 flex-1 pt-1" axis={axis} />
+          <CostumeWait />
+        </div>
+      )}
       {toolbar}
       <div className="grid grid-cols-1 gap-3 tablet:grid-cols-2 desktop:grid-cols-12">
         {cells.map((cell, i) => (

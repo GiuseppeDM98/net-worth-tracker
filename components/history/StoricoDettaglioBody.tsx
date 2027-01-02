@@ -122,8 +122,10 @@ function YearlyVariationTile({ rows, currentYear }: { rows: YearlyVariationRow[]
             >
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
               <XAxis dataKey="year" tick={CHART_TICK_STYLE} axisLine={false} tickLine={false} />
-              <YAxis domain={barAxisDomain(rows.map((row) => row[dataKey]))} tickFormatter={(v: number) => (unit === 'pct' ? `${formatTickNumber(v)}%` : formatCurrencyTick(v))} tick={CHART_TICK_STYLE} axisLine={false} tickLine={false} width="auto" />
+              <YAxis domain={barAxisDomain(rows.flatMap((row) => row[dataKey] ?? []))} tickFormatter={(v: number) => (unit === 'pct' ? `${formatTickNumber(v)}%` : formatCurrencyTick(v))} tick={CHART_TICK_STYLE} axisLine={false} tickLine={false} width="auto" />
               <Tooltip
+                // A year that starts at or below zero has no percentage and no bar: the tip says «—».
+                filterNull={false}
                 formatter={(value) => (typeof value === 'number' ? format(value) : '—')}
                 labelFormatter={(year) => `Anno ${year}`}
                 contentStyle={TOOLTIP_CONTENT_STYLE}

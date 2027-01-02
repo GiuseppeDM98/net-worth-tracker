@@ -1,5 +1,5 @@
 /** Gettone's parts (DESIGN.md → The Costume Rule): the page emblems, the hero curve's marks, the piece, the drawing beside an absence, the wait. */
-import { TILE_EYEBROW_CLASS } from '@/components/ui/tile';
+import { TILE_EYEBROW_CLASS } from '@/lib/constants/tileEyebrow';
 import { cn } from '@/lib/utils';
 import { formatCurrency } from '@/lib/utils/formatters';
 import type { ScoreNote } from './retro-arcade.piece';

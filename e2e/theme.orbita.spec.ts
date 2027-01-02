@@ -10,12 +10,16 @@
  * The Assistente's stream is faked (`e2e/assistantRegister.ts`): no request reaches a model.
  *
  * Seen red (2026-11-22) with `:not(:focus-visible)` dropped from the glow rule (the focused button kept its glow),
- * with `desktop:flex` → `md:flex` (the bar visible at 1024 — the tablet spec), with `--costume-primary-glow: none`
+ * with the piece's media query at 768 in place of 1440 (the place open at 1024 — the tablet spec, 2027-01-01), with `--costume-primary-glow: none`
  * in the dark scope block, with the `font-family` of the heading rule off (no Chakra Petch face loaded).
  * The wider contract's table (2026-12-31): with `--costume-wordmark-size: 14px`.
+ * The piece's place (2027-01-01): with Orbita's `--costume-piece-height` at 40px, and with the box taken off `AuthWaitFallback`.
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { computedOf, tokenColorIn } from './themeCostume';
+import { afterIdle } from './atRest';
+import { ORBITA_PIECE_SIGNATURE, holdChunks, layoutShiftSince, probeChunks, recordLayoutShifts } from './chunkProbe';
+import { holdAuth, signedInCookies } from './seededOverview';
+import { PIECE_SLOT as SLOT, computedOf, tokenColorIn, watchPiece } from './themeCostume';
 import { restoreColorTheme, settle, setAccountColorTheme, startWith, styleOf } from './themeEgeo';
 import { installFakeStream, openAssistant, plantFixture, questionBlock, questionCard, removeFixture, resetFixture, send } from './assistantRegister';
 
@@ -253,6 +257,54 @@ test.describe('Orbita, signed in', () => {
       });
     }
 
+    test('/dashboard · the bar’s place is held from the first frame, and nothing under it moves when it lands', async ({ page }) => {
+      // Less motion to wait for; the verdict's entrance is a transform, which `watchPiece` leaves out.
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await startWith(page, 'orbita', 'dark');
+      const readWatch = await watchPiece(page);
+      await recordLayoutShifts(page);
+      const chunk = await holdChunks(page, ORBITA_PIECE_SIGNATURE);
+      await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
+      await expect(page.locator(VERDICT)).toBeVisible({ timeout: 45_000 });
+      await expect.poll(chunk.held, 'the piece’s chunk was asked for').toBe(1);
+      await expect(page.locator(BAR)).toHaveCount(0);
+      expect((await page.locator(SLOT).boundingBox())?.height).toBe(59);
+      // The page at rest but for the bar's own silhouette, which fills its place until the chunk lands.
+      await expect(page.locator(`main [data-slot="skeleton"]:not(${SLOT} *)`)).toHaveCount(0, { timeout: 30_000 });
+      await expect(page.locator(`${SLOT} > [data-slot="skeleton"]`)).toBeVisible();
+      expect((await page.locator(`${SLOT} > [data-slot="skeleton"]`).boundingBox())?.height).toBe(59);
+      const since = await page.evaluate(() => performance.now());
+
+      chunk.release();
+      await expect(page.locator(`${SLOT} > ${BAR}`)).toBeVisible();
+      // No silhouette left, the slot's included.
+      await settle(page);
+      expect(await page.locator(SLOT).evaluate((slot) => slot.scrollHeight <= slot.clientHeight), 'the bar fits its place').toBe(true);
+      expect(await layoutShiftSince(page, since)).toBe(0);
+      // From the session's wait, through the page's, to the bar.
+      expect(await readWatch()).toEqual({ slot: [59], line: [expect.any(Number)] });
+    });
+
+    test('/dashboard · a reload on the figures of the HTML: the same place, from the first frame', async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await startWith(page, 'orbita', 'dark');
+      await signedInCookies(page);
+      const readWatch = await watchPiece(page);
+      const releaseAuth = await holdAuth(page);
+      await page.reload({ waitUntil: 'commit' });
+      // The server's figures, before the page: with no press that answers.
+      await expect(page.locator(VERDICT)).toBeVisible({ timeout: 45_000 });
+      // Under 30 s: past them the SDK gives up on the held answer and the page mounts on the kept user.
+      await expect(page.locator(`${SLOT} > ${BAR}`)).toBeVisible({ timeout: 20_000 });
+      await expect(page.locator('#panoramica-patrimonio')).toHaveCount(0);
+
+      releaseAuth();
+      await expect(page.locator('#panoramica-patrimonio')).toBeVisible({ timeout: 45_000 });
+      await settle(page);
+      await expect(page.locator(`${SLOT} > ${BAR}`)).toBeVisible();
+      expect(await readWatch()).toEqual({ slot: [59], line: [expect.any(Number)] });
+    });
+
     test('/dashboard/history: no bar on any other page', async ({ page }) => {
       await startWith(page, 'orbita', 'dark');
       await page.goto('/dashboard/history');
@@ -294,6 +346,21 @@ test.describe('Orbita, signed in', () => {
   });
 });
 
+test.describe('a costume that declares no height for a piece', () => {
+  test.beforeAll(async () => {
+    await setAccountColorTheme('egeo');
+  });
+
+  test('/dashboard: the piece’s place is there and takes no room, its gap included', async ({ page }) => {
+    await startWith(page, 'egeo', 'light');
+    await page.goto('/dashboard');
+    await settle(page);
+    // Said here, so the case holds whatever Egeo itself declares.
+    await page.addStyleTag({ content: '[data-theme="egeo"] [data-costume-scope] { --costume-piece-height: initial !important; }' });
+    expect(await styleOf(page, SLOT, ['display', 'height', 'margin-block-end'])).toEqual({ display: 'block', height: '0px', 'margin-block-end': '0px' });
+  });
+});
+
 test.describe('the default theme loads no Chakra Petch', () => {
   test.beforeAll(async () => {
     await setAccountColorTheme('default');
@@ -301,6 +368,7 @@ test.describe('the default theme loads no Chakra Petch', () => {
 
   test('/dashboard · default: every Chakra Petch face stays unloaded, no bar, the verdict stays Geist', async ({ page }) => {
     await startWith(page, 'default', 'dark');
+    const piece = probeChunks(page, ORBITA_PIECE_SIGNATURE);
     await page.goto('/dashboard');
     await settle(page);
     const faces = await chakraFaces(page);
@@ -308,6 +376,10 @@ test.describe('the default theme loads no Chakra Petch', () => {
     expect(faces.every((face) => face.status === 'unloaded'), JSON.stringify(faces)).toBe(true);
     await expect(page.locator(BAR)).toHaveCount(0);
     expect((await styleOf(page, VERDICT, ['font-family']))?.['font-family']).not.toMatch(CHAKRA);
+    // Nor the bar's code: it is in the chunk of the costume that draws it.
+    await afterIdle(page);
+    await expect.poll(piece.pending).toBe(0);
+    expect(await piece.matching()).toEqual([]);
   });
 });
 

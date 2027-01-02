@@ -4,7 +4,7 @@
  * hand-written SVG): Storico's Composizione, the FIRE charts and Coast import it from this
  * path, and doc/guide/grafici.md § Recharts names it as the one way to make ticks obey the Mono Mandate.
  * The two typographic levels that used to live beside it (EYEBROW_CLASS, CHAPTER_TITLE_CLASS)
- * went with the views; a tile's eyebrow is `TILE_EYEBROW_CLASS` in `components/ui/tile.tsx`.
+ * went with the views; a tile's eyebrow is `TILE_EYEBROW_CLASS` in `lib/constants/tileEyebrow.ts`.
  */
 
 /**

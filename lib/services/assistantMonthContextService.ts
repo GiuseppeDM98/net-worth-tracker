@@ -36,6 +36,7 @@
  *   enough for portfolio analysis since subCategory rarely changes.
  */
 
+import { netWorthChangePct } from '@/lib/utils/cents';
 import { Timestamp } from 'firebase-admin/firestore';
 import { adminDb } from '@/lib/firebase/admin';
 import { MONTH_NAMES } from '@/lib/constants/months';
@@ -748,7 +749,7 @@ function buildUnclassifiedSubCategoryNote(share: number): string | null {
  *
  * Extracted verbatim from the four period builders, which each carried the same eight
  * lines. `null` propagates on purpose — a missing snapshot at either end makes the delta
- * unknowable, and a zero baseline would report the whole patrimony as this period's gain.
+ * unknowable, and read as a zero it would report the whole patrimony as this period's gain.
  */
 function buildNetWorthFields(
   previousSnapshot: MonthlySnapshot | null,
@@ -757,7 +758,7 @@ function buildNetWorthFields(
   const start = previousSnapshot?.totalNetWorth ?? null;
   const end = currentSnapshot?.totalNetWorth ?? null;
   const delta = start !== null && end !== null ? end - start : null;
-  const deltaPct = delta !== null && start !== null && start !== 0 ? (delta / start) * 100 : null;
+  const deltaPct = delta !== null && start !== null ? netWorthChangePct(start, delta) : null;
   return { start, end, delta, deltaPct };
 }
 

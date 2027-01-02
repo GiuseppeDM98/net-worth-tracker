@@ -58,6 +58,8 @@ export const CHUNK_SIGNATURES = {
   assistantModals: { text: 'Riprendi una conversazione', module: 'components/assistant/AssistantModals.tsx' },
   /** Egeo's drawings, fetched only by who wears it: the temple's roof and first column. */
   egeoCostume: { text: 'M2 8 L11 2 L20 8 M4 8', module: 'components/costumes/egeo.tsx' },
+  /** Orbita's piece on the Panoramica, inside its costume's chunk since 2027-01-01: the bar's accessible name. */
+  orbitaPiece: { text: 'Quadro rapido', module: 'components/dashboard/overview/ResourceBar.tsx' },
 } as const;
 
 export const PDF_ENGINE_SIGNATURE = CHUNK_SIGNATURES.pdfEngine.text;
@@ -82,6 +84,7 @@ export const PDF_EXPORT_DIALOG_SIGNATURE = CHUNK_SIGNATURES.pdfExportDialog.text
 export const SNAPSHOT_SEARCH_DIALOG_SIGNATURE = CHUNK_SIGNATURES.snapshotSearchDialog.text;
 export const ASSISTANT_MODALS_SIGNATURE = CHUNK_SIGNATURES.assistantModals.text;
 export const EGEO_COSTUME_SIGNATURE = CHUNK_SIGNATURES.egeoCostume.text;
+export const ORBITA_PIECE_SIGNATURE = CHUNK_SIGNATURES.orbitaPiece.text;
 
 const CHUNK_URL = /\/_next\/static\/chunks\/.+\.js(\?|$)/;
 

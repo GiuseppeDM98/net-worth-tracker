@@ -9,7 +9,7 @@
  * initial JavaScript.
  */
 import { Skeleton } from '@/components/ui/skeleton';
-import { VerdictSkeleton } from '@/components/ui/tile-grid-skeleton';
+import { VerdictSkeleton } from '@/components/ui/verdict-skeleton';
 
 export function AccumuloTabSkeleton() {
   return (

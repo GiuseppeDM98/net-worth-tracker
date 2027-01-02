@@ -85,7 +85,7 @@ export function PatrimonioContestoTile(props: PatrimonioContestoTileProps) {
       {netWorth.end !== null ? (
         <>
           <span className={HERO_CLASS}>{cachedFormatCurrencyEUR(netWorth.end, true)}</span>
-          {netWorth.delta !== null && netWorth.deltaPct !== null && (
+          {netWorth.delta !== null && (
             <div className="mt-4 flex flex-col gap-2.5 tablet:flex-row tablet:flex-wrap tablet:items-start tablet:gap-x-2.5 tablet:gap-y-2">
               <VariationChip value={netWorth.delta} percentage={netWorth.deltaPct} caption={periodChipCaption(selector, dataQuality.isPartialMonth)} />
             </div>

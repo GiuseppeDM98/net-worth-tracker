@@ -190,6 +190,16 @@ describe('buildPatrimonioVerdict — sentence', () => {
     expect(plain(sentence)).toBe('Il portafoglio vale 412.425,85 €, 16 strumenti e 3 conti.');
   });
 
+  it('should print the euro with «—» for a percentage that last month\'s zero does not measure', () => {
+    const verdict = buildPatrimonioVerdict({ ...AUGUST, monthlyVariation: { value: 412425.85, percentage: null }, marketEffect: null, topMover: null });
+    expect(plain(verdict.sentence)).toBe('Il portafoglio vale 412.425,85 €: +412.425,85 € (—) su luglio, 16 strumenti e 3 conti.');
+  });
+
+  it('should print the year the same way, its euro first', () => {
+    const verdict = buildPatrimonioVerdict({ ...AUGUST, yearlyVariation: { value: 412425.85, percentage: null } });
+    expect(plain(verdict.sentence)).toContain('Da inizio anno +412.425,85 € (—).');
+  });
+
   it('should never name a driver when the market effect could not be measured', () => {
     // A top mover without an attributable market effect is a payload inconsistency: stay silent.
     const sentence = buildPatrimonioVerdict({ ...AUGUST, marketEffect: null }).sentence;

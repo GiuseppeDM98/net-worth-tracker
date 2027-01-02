@@ -43,6 +43,9 @@
  * day: the class case with `.recharts-line-curve` renamed in the CSS; the tooltips' case with a bare
  * `var(--costume-tip-shadow)` in `chartTip.ts`; the «off» case with Orbita's grid at `1 5`; the filter case with a
  * `url(#glow)` in Egeo's block; the series' case with a `stroke-width` on the curves; the ring's case with the mask's hole at 100 %.
+ *
+ * The piece's slot and the wait's steps (2027-01-01): the sixtieth property, and the one loop a costume has. Seen red that
+ * day: the motion case with one `animation:` moved out of its media query; the slot's case with its margin written `1rem`; the motion case with two steps' thresholds swapped; the gate case with the gate off the steps' first rule.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
@@ -103,7 +106,8 @@ function walk(css: string): { rules: Rule[]; declarations: Declaration[] } {
     if (char === '{') {
       const header = buffer.trim();
       const enclosing = stack[stack.length - 1] ?? null;
-      if (!header.startsWith('@')) rules.push({ selector: header, atRule: enclosing?.startsWith('@') ? enclosing : null });
+      // A step of `@keyframes` («0%», «16.67%, 100%») is not a selector.
+      if (!header.startsWith('@') && !enclosing?.startsWith('@keyframes')) rules.push({ selector: header, atRule: enclosing?.startsWith('@') ? enclosing : null });
       stack.push(header);
       buffer = '';
     } else if (char === '}' || char === ';') {
@@ -145,7 +149,8 @@ describe('every costume rule is gated, and nothing outside the section paints wi
 
   it('starts every selector of the section with the gate, inside @media too', () => {
     for (const { selector } of rules) {
-      for (const item of selector.split(',')) expect(item.trim(), selector).toMatch(new RegExp(`^${GATE.replace(/[[\]]/g, '\\$&')}`));
+      // A comma inside `:is(…)` separates no selector.
+      for (const item of selector.split(/,(?![^(]*\))/)) expect(item.trim(), selector).toMatch(new RegExp(`^${GATE.replace(/[[\]]/g, '\\$&')}`));
     }
   });
 
@@ -174,8 +179,8 @@ describe('every costume rule is gated, and nothing outside the section paints wi
 const POPPER_SHEET_RADIUS = 'var(--costume-control-frame-radius, 10px) var(--costume-control-frame-radius, 10px) 0 0';
 
 describe('the scope properties', () => {
-  it('lists the fifty-nine properties in the contract order', () => {
-    expect(COSTUME_SCOPE_PROPERTIES).toHaveLength(59);
+  it('lists the sixty properties in the contract order', () => {
+    expect(COSTUME_SCOPE_PROPERTIES).toHaveLength(60);
     expect(COSTUME_SCOPE_PROPERTIES).toEqual([
       '--radius',
       '--radius-2xl',
@@ -236,6 +241,7 @@ describe('the scope properties', () => {
       '--costume-tip-background',
       '--costume-tip-border',
       '--costume-tip-shadow',
+      '--costume-piece-height',
     ]);
   });
 
@@ -552,6 +558,48 @@ describe('the sites read the costume radii, not a literal', () => {
     const text = source('components/ui/switch.tsx');
     expect(text).toContain('dark:data-[state=checked]:bg-[var(--costume-control-switch-on,oklch(54.6%_0.245_262.881))]');
     expect(text).not.toContain('blue-600');
+  });
+});
+
+describe('the place of a costume’s piece', () => {
+  const { section } = splitSection();
+
+  it('is sized on a screen of 1440 and more, its margin gone with its height', () => {
+    const slot = walk(section).declarations.filter(({ selectors }) => selectors[selectors.length - 1].endsWith('.costume-piece-slot'));
+    expect([...new Set(slot.map(({ selectors }) => selectors.join(' › ')))]).toEqual([`@media screen and (min-width: 1440px) › ${GATE} .costume-piece-slot`]);
+    expect(Object.fromEntries(slot.map(({ property, value }) => [property, value]))).toEqual({
+      display: 'block',
+      height: 'var(--costume-piece-height, 0px)',
+      'margin-block-end': 'min(var(--costume-piece-height, 0px), 1rem)',
+    });
+  });
+});
+
+describe('the drawing in a wait', () => {
+  const { section } = splitSection();
+  const { declarations } = walk(section);
+
+  it('moves only where motion is welcome, each step but the first on its own keyframes', () => {
+    const loops = declarations.filter(({ property, value }) => property.startsWith('animation') && value.includes('costume-wait-'));
+    expect(loops.map(({ value }) => value.split(' ')[0])).toEqual(['costume-wait-2', 'costume-wait-3', 'costume-wait-4', 'costume-wait-5']);
+    for (const { selectors, value } of loops) expect(selectors[0], value).toBe('@media (prefers-reduced-motion: no-preference)');
+    // Six beats of 300ms: step N lights at beat N − 1, so the fifth stays two beats, and no step fades.
+    for (const { value } of loops) {
+      const step = Number(value.split(' ')[0].slice(-1));
+      const lights = String(Math.round(((step - 1) / 6) * 10000) / 100);
+      expect(value).toBe(`costume-wait-${step} 1800ms step-end infinite`);
+      expect(section).toContain(`@keyframes costume-wait-${step} { 0% { opacity: 0; } ${lights}%, 100% { opacity: 1; } }`);
+    }
+    // No other animation in the section, so none that forgets the query.
+    expect(declarations.filter(({ property }) => property.startsWith('animation'))).toHaveLength(loops.length);
+  });
+
+  it('stands still with the first three steps lit', () => {
+    const still = declarations.filter(({ selectors, property }) => selectors.length === 1 && selectors[0].includes('.costume-wait-step') && property === 'opacity');
+    expect(still.map(({ selectors, value }) => [selectors[0].replace(`${GATE} `, ''), value])).toEqual([
+      ['.costume-wait-step', '0'],
+      [".costume-wait-step:is([data-step='1'], [data-step='2'], [data-step='3'])", '1'],
+    ]);
   });
 });
 

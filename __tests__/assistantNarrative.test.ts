@@ -151,6 +151,13 @@ describe('buildAssistantPeriodVerdict — a closed month', () => {
     );
   });
 
+  it('gives the euro with «—» when the month before stood at 0 €, and never says there was none', () => {
+    const verdict = buildAssistantPeriodVerdict(period({ netWorth: { start: 0, end: 312_450, delta: 312_450, deltaPct: null } }), TODAY);
+
+    expect(verdict.tone).toBe('positive');
+    expect(plain(verdict.sentence)).toContain('A fine luglio il patrimonio valeva 312.450 €: +312.450 € (—) su giugno.');
+  });
+
   it('says it only knows the cashflow when the month has no snapshot', () => {
     const verdict = buildAssistantPeriodVerdict(
       period({

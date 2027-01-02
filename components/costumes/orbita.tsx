@@ -1,4 +1,5 @@
-/** Orbita's parts (DESIGN.md → The Costume Rule): a planet with a tilted ring on every page. */
+/** Orbita's parts (DESIGN.md → The Costume Rule): a planet with a tilted ring on every page, the bar on the Panoramica. */
+import { ResourceBar } from '@/components/dashboard/overview/ResourceBar';
 import { COSTUME_PAINT, type CostumeParts } from '@/lib/constants/themeCostume';
 
 const parts: CostumeParts = {
@@ -15,6 +16,7 @@ const parts: CostumeParts = {
     },
     pages: {},
   },
+  piece: ResourceBar,
 };
 
 export default parts;

@@ -27,8 +27,8 @@ function statsOf(income: number, expenses: number): DashboardOverviewExpenseStat
   } as DashboardOverviewExpenseStats;
 }
 
-function renderTile(income: number, expenses: number) {
-  const stats = statsOf(income, expenses);
+function renderTile(income: number, expenses: number, previousMonth = { income: 2000, expenses: 1500, net: 500 }) {
+  const stats = { ...statsOf(income, expenses), previousMonth };
   const { container } = render(
     <CashflowTile
       expenseStats={stats}
@@ -59,5 +59,29 @@ describe('CashflowTile — the savings caption and the reading', () => {
     const tile = renderTile(2000, 2600);
     expect(tile.caption).toBe('−30,0% · 0,77×');
     expect(tile.text).toContain('Speso più di quanto è entrato.');
+  });
+});
+
+// The service answers a change of 0 when the previous month had nothing to measure against.
+// Seen red (2027-01-02) without the guard: «come a luglio» twice, over a July with no row at all.
+describe('CashflowTile — the change on the previous month', () => {
+  const EMPTY = { income: 0, expenses: 0, net: 0 };
+
+  it('says nothing of a previous month that was empty', () => {
+    expect(renderTile(2500, 1120, EMPTY).text).not.toContain('come a luglio');
+  });
+
+  it('says nothing of an income that was below zero', () => {
+    // The spending, equal to its own, keeps the words.
+    expect(renderTile(2500, 1120, { income: -500, expenses: 1120, net: -1620 }).text.match(/come a luglio/g)).toHaveLength(1);
+  });
+
+  it('keeps «come a luglio» for a month truly equal, an empty one against an empty one included', () => {
+    expect(renderTile(2000, 1500).text.match(/come a luglio/g)).toHaveLength(2);
+    expect(renderTile(0, 0, EMPTY).text.match(/come a luglio/g)).toHaveLength(2);
+  });
+
+  it('judges the two figures apart', () => {
+    expect(renderTile(2000, 1120, { income: 2000, expenses: 0, net: 2000 }).text.match(/come a luglio/g)).toHaveLength(1);
   });
 });

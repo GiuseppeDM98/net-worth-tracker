@@ -45,8 +45,8 @@ export interface OverviewVerdictInput {
   /** Current calendar month, 1-12. */
   month: number;
   totalValue: number;
-  monthlyVariation: { value: number; percentage: number } | null;
-  yearlyVariation: { value: number; percentage: number } | null;
+  monthlyVariation: { value: number; percentage: number | null } | null;
+  yearlyVariation: { value: number; percentage: number | null } | null;
   /** `overviewMonthWords().inYear`: «nel 2026» on a payload of another year; absent, «da inizio anno». */
   yearWords?: string;
   isNewATH: boolean;
@@ -417,7 +417,7 @@ export function buildOverviewVerdict(input: OverviewVerdictInput): OverviewVerdi
       prose(': '),
       signedCurrency(input.monthlyVariation.value),
       prose(' ('),
-      signedPercent(input.monthlyVariation.percentage),
+      input.monthlyVariation.percentage === null ? prose('—') : signedPercent(input.monthlyVariation.percentage),
       prose(`) su ${monthInSentence(previousMonthIndex(input.month))}`),
     );
   }
@@ -426,13 +426,11 @@ export function buildOverviewVerdict(input: OverviewVerdictInput): OverviewVerdi
     // Lifted-Figure Rule): on a phone the year's chip of THE tile is lifted whole — the
     // percentage is the strip's cell — and nothing else prints its euro; at 1440 it is a
     // declared addition to the sentence.
-    sentence.push(
-      prose(', '),
-      signedPercent(input.yearlyVariation.percentage),
-      prose(` ${input.yearWords ?? 'da inizio anno'} (`),
-      signedCurrency(input.yearlyVariation.value),
-      prose(')'),
-    );
+    const { value, percentage } = input.yearlyVariation;
+    const yearWords = input.yearWords ?? 'da inizio anno';
+    sentence.push(prose(', '));
+    if (percentage === null) sentence.push(signedCurrency(value), prose(` (—) ${yearWords}`));
+    else sentence.push(signedPercent(percentage), prose(` ${yearWords} (`), signedCurrency(value), prose(')'));
   }
   if (input.isNewATH) {
     sentence.push(prose(', nuovo massimo storico'));

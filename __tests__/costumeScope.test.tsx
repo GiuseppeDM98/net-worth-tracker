@@ -28,7 +28,7 @@ vi.mock('@/lib/constants/colorTheme', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/lib/constants/colorTheme')>();
   return {
     ...original,
-    COLOR_THEME_META: { ...original.COLOR_THEME_META, cyberpunk: { ...original.COLOR_THEME_META.cyberpunk, costume: { resourceBar: false } } },
+    COLOR_THEME_META: { ...original.COLOR_THEME_META, cyberpunk: { ...original.COLOR_THEME_META.cyberpunk, costume: { piece: null, emptyArt: false, waitArt: false } } },
   };
 });
 

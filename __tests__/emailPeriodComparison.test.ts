@@ -174,6 +174,13 @@ describe('computeDelta', () => {
 // ─── buildPeriodComparison ────────────────────────────────────────────────────
 
 describe('buildPeriodComparison', () => {
+  it.each([0, -1000])('gives the net worth no percentage from a snapshot of %i €', async (before) => {
+    seedBaselinePeriod();
+    collectionMocks['monthly-snapshots'] = { empty: false, docs: [snapshotDoc(before)] };
+    const result = await buildPeriodComparison('user1', makeEmailData());
+    expect(result.vsPrevious.netWorth).toEqual({ absChange: 150000 - before, pctChange: null });
+  });
+
   it('computes net worth, income, expense and savings deltas vs the previous period', async () => {
     seedBaselinePeriod();
     const result = await buildPeriodComparison('user1', makeEmailData());

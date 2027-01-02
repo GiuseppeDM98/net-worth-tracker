@@ -140,7 +140,7 @@ describe('buildPeriodEmailVerdict', () => {
   });
 
   it('judges nothing when there is no earlier snapshot', () => {
-    const verdict = buildPeriodEmailVerdict({ ...GROWING, previousNetWorth: 0, rank: null });
+    const verdict = buildPeriodEmailVerdict({ ...GROWING, previousNetWorth: null, rank: null });
     expect(verdict.headline).toBe('Agosto è il primo periodo registrato.');
     expect(verdict.tone).toBe('neutral');
     expect(plain(verdict.sentence)).toBe(
@@ -151,9 +151,9 @@ describe('buildPeriodEmailVerdict', () => {
   // The fallback without a baseline: a deficit is said as the email's tile says it, never as a
   // negative «messo da parte» (owner, 2026-11-12) (E1).
   it('says a deficit without a baseline in euros, never as a negative share', () => {
-    const verdict = buildPeriodEmailVerdict({ ...GROWING, previousNetWorth: 0, rank: null, totalIncome: 2000, totalExpenses: 2600 });
+    const verdict = buildPeriodEmailVerdict({ ...GROWING, previousNetWorth: null, rank: null, totalIncome: 2000, totalExpenses: 2600 });
     expect(plain(verdict.sentence)).toBe('Il patrimonio vale 312.480 €. Sono usciti 600 € più di quanto è entrato.');
-    const tiny = buildPeriodEmailVerdict({ ...GROWING, previousNetWorth: 0, rank: null, totalIncome: 3, totalExpenses: 500 });
+    const tiny = buildPeriodEmailVerdict({ ...GROWING, previousNetWorth: null, rank: null, totalIncome: 3, totalExpenses: 500 });
     expect(plain(tiny.sentence)).toBe('Il patrimonio vale 312.480 €. Sono usciti 497 € più di quanto è entrato.');
   });
 
@@ -296,10 +296,33 @@ describe('buildPeriodEmailVerdict', () => {
     expect(plain(buildPeriodEmailVerdict({ ...GROWING, rank: null }).sentence)).not.toContain('migliore');
   });
 
+  it('measures a period that starts from 0 €, and never calls it the first recorded', () => {
+    const fromZero = { ...GROWING, previousNetWorth: 0, netWorthDelta: 312480, netWorthDeltaPct: null, rank: null };
+    const verdict = buildPeriodEmailVerdict(fromZero);
+    expect(verdict.headline).not.toContain('primo periodo');
+    expect(plain(verdict.sentence)).toContain('Il patrimonio vale 312.480 €: +312.480 € (—) su luglio.');
+    expect(plain(describeNetWorthTile({ period: AUGUST, previousNetWorth: 0, netWorthDelta: 312480, netWorthDeltaPct: null }))).toBe(
+      'Rispetto a luglio è salito di +312.480 € (—).',
+    );
+  });
+
+  it('calls an unchanged period level, an account still at 0 € included, never a growth', () => {
+    const still = { ...GROWING, previousNetWorth: 0, currentNetWorth: 0, netWorthDelta: 0, netWorthDeltaPct: 0, marketEffect: null, rank: null };
+    expect(buildPeriodEmailVerdict(still)).toMatchObject({ headline: 'Agosto è in pari.', tone: 'neutral' });
+    expect(buildPeriodEmailVerdict({ ...still, totalIncome: 100, totalExpenses: 500 }).headline).toBe('Agosto è in pari.');
+    expect(plain(describeNetWorthTile({ period: AUGUST, previousNetWorth: 0, netWorthDelta: 0, netWorthDeltaPct: 0 }))).toBe('Rispetto a luglio non è cambiato.');
+    // A few cents down print as no change: the headline and the tile say the same.
+    const centsDown = { ...still, previousNetWorth: 10000, currentNetWorth: 9999.7, netWorthDelta: -0.3, netWorthDeltaPct: -0.003, marketEffect: -0.3 };
+    expect(buildPeriodEmailVerdict(centsDown)).toMatchObject({ headline: 'Agosto è in pari.', tone: 'neutral' });
+    const ranked = buildPeriodEmailVerdict({ ...centsDown, rank: { position: 9, total: 9, scope: 'month', trend: 'decline' } });
+    expect(plain(ranked.sentence)).toContain('Il patrimonio vale 10.000 €: +0 € (+0,00%) su luglio.');
+    expect(plain(ranked.sentence)).not.toContain('calo più marcato');
+  });
+
   it('drops the savings clause when nothing came in', () => {
     const verdict = buildPeriodEmailVerdict({
       ...GROWING,
-      previousNetWorth: 0,
+      previousNetWorth: null,
       totalIncome: 0,
       totalExpenses: 0,
       marketEffect: null,
@@ -334,7 +357,7 @@ describe('describeNetWorthTile', () => {
 
   it('names the absence instead of printing a zero delta', () => {
     expect(
-      plain(describeNetWorthTile({ period: AUGUST, previousNetWorth: 0, netWorthDelta: 0, netWorthDeltaPct: 0 })),
+      plain(describeNetWorthTile({ period: AUGUST, previousNetWorth: null, netWorthDelta: 0, netWorthDeltaPct: 0 })),
     ).toBe('Non c’è un periodo precedente da cui misurare la variazione.');
   });
 });
@@ -440,7 +463,7 @@ describe('describeCashflowTile', () => {
   // The article follows the figure as printed (The Comma Rule; «il 81,0%» until 2026-11-14).
   it('says «l’81,0%» in the tile and in the verdict without a baseline', () => {
     expect(plain(describeCashflowTile({ totalIncome: 1000, totalExpenses: 190 }))).toBe("Hai messo da parte 810 €, l'81,0% di quanto è entrato.");
-    const verdict = buildPeriodEmailVerdict({ ...GROWING, previousNetWorth: 0, rank: null, totalIncome: 1000, totalExpenses: 190 });
+    const verdict = buildPeriodEmailVerdict({ ...GROWING, previousNetWorth: null, rank: null, totalIncome: 1000, totalExpenses: 190 });
     expect(plain(verdict.sentence)).toContain("Hai messo da parte +810 €, l'81,0% di quanto è entrato.");
   });
 

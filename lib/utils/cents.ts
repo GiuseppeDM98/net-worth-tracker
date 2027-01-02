@@ -29,3 +29,13 @@ export function roundToCents(amount: number): number {
   // `|| 0` keeps −0 out of a balance.
   return (Math.sign(amount) * cents) / 100 || 0;
 }
+
+/**
+ * A change in percent of the net worth it starts from. `null` on a base at or below zero, where a percentage measures
+ * nothing (from 0 € it is infinite, from a debt its sign turns over); 0 when nothing moved, whatever the base. Both are
+ * read in cents: a sum of floats that prints 0,00 € is a zero.
+ */
+export function netWorthChangePct(base: number, change: number): number | null {
+  if (roundToCents(change) === 0) return 0;
+  return roundToCents(base) > 0 ? (change / base) * 100 : null;
+}

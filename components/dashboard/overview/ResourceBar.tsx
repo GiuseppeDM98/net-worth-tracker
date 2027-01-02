@@ -1,22 +1,20 @@
 'use client';
 
-import { useThemeCostume } from '@/contexts/ColorThemeContext';
 import { cn } from '@/lib/utils';
+import { selectResourceBar } from '@/lib/utils/costumePiece';
 import { formatStripFigure } from '@/lib/utils/verdictStrip';
-import type { ResourceFigure } from '@/lib/utils/overviewSummary';
+import type { CostumePieceProps } from '@/lib/constants/themeCostume';
 import { NarrativeSegments } from '@/components/ui/narrative-text';
-import { TILE_EYEBROW_CLASS } from '@/components/ui/tile';
+import { TILE_EYEBROW_CLASS } from '@/lib/constants/tileEyebrow';
 
 /**
- * The resource bar of a costume theme that has one (DESIGN.md → The Costume Rule): four figures
- * under the Panoramica's header, at ≥ 1440 only (`hidden desktop:flex`). It opens nothing and
- * adds no figure the tiles do not print.
+ * Orbita's piece (DESIGN.md → The Costume Rule): four figures under the Panoramica's header. It opens nothing and
+ * adds no figure the tiles do not print. `CostumePieceSlot` decides where it is drawn, and how tall it is.
  */
-export function ResourceBar({ figures }: { figures: readonly ResourceFigure[] }) {
-  const costume = useThemeCostume();
-  if (!costume?.resourceBar || figures.length === 0) return null;
+export function ResourceBar({ overview, words }: CostumePieceProps) {
+  const figures = selectResourceBar(overview, words);
   return (
-    <dl aria-label="Quadro rapido" className="hidden gap-px border border-border bg-border desktop:flex">
+    <dl aria-label="Quadro rapido" className="flex h-full gap-px border border-border bg-border">
       {figures.map((figure) => {
         const segment = formatStripFigure({ ...figure, opens: '' });
         return (

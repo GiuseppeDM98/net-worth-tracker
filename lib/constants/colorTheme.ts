@@ -27,13 +27,24 @@ export const COLOR_THEMES = [
 
 export type ColorTheme = (typeof COLOR_THEMES)[number];
 
+/** A costume's piece on the Panoramica: its slot's height at ≥ 1440, in px (the piece fills it). */
+export interface CostumePieceMeta {
+  height: number;
+}
+
 /**
- * What a costume theme draws with React; every other mechanism — the header band too — is a token of its scope
- * blocks. `resourceBar`: the Panoramica's four-figure bar, at ≥ 1440 only (owner, 2026-11-12).
+ * What a costume theme adds beyond its CSS, said HERE so the page knows it before the costume's module
+ * arrives: a piece on the Panoramica at ≥ 1440 only (owner, 2026-11-12), a drawing beside an absence's
+ * words, a drawing in the wait. `__tests__/costumeParts.test.ts` holds each equal to the module.
  */
 export interface ThemeCostume {
-  resourceBar: boolean;
+  piece: CostumePieceMeta | null;
+  emptyArt: boolean;
+  waitArt: boolean;
 }
+
+/** The box of a costume's piece: out of the flow (`hidden`) until the costume's gated rule sizes it. */
+export const COSTUME_PIECE_SLOT_CLASS = 'costume-piece-slot hidden';
 
 /** `costume: null` = a palette theme: colours and radius only (DESIGN.md → The Costume Rule). */
 export interface ColorThemeMeta {
@@ -50,8 +61,8 @@ export const COLOR_THEME_META: Record<ColorTheme, ColorThemeMeta> = {
   'midnight-bloom': { name: 'Midnight Bloom', description: 'Viola profondo', costume: null },
   cyberpunk: { name: 'Cyberpunk', description: 'Neon pink & teal', costume: null },
   'retro-arcade': { name: 'Retro Arcade', description: 'Rosso & teal vintage', costume: null },
-  egeo: { name: 'Egeo', description: 'Marmo, mare e oro', costume: { resourceBar: false } },
-  orbita: { name: 'Orbita', description: 'Spazio profondo e ambra', costume: { resourceBar: true } },
+  egeo: { name: 'Egeo', description: 'Marmo, mare e oro', costume: { piece: null, emptyArt: false, waitArt: false } },
+  orbita: { name: 'Orbita', description: 'Spazio profondo e ambra', costume: { piece: { height: 59 }, emptyArt: false, waitArt: false } },
 };
 
 /** `'default'` is the `:root` block: no attribute on `<html>`. */

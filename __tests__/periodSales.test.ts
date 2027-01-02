@@ -304,6 +304,10 @@ describe('resolveTaxedGrowth', () => {
     expect(resolveTaxedGrowth({ delta: 120, deltaPct: 0.04, salesTax: null })).toBeNull();
   });
 
+  it('should call it eroded, never flat, when the month opened at zero and has no percentage', () => {
+    expect(resolveTaxedGrowth({ delta: 3000, deltaPct: null, salesTax: 4000 })).toBe('eroded');
+  });
+
   it('should treat a month at exactly zero as flat when a tax explains it', () => {
     expect(resolveTaxedGrowth({ delta: 0, deltaPct: 0, salesTax: 500 })).toBe('flat');
   });

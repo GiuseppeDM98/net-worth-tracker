@@ -10,9 +10,10 @@ export interface DashboardOverviewSparklinePoint {
   totalNetWorth: number;
 }
 
+/** A change: no percentage when the snapshot it starts from stands at or below zero (`netWorthChangePct`). */
 interface DashboardOverviewVariation {
   value: number;
-  percentage: number;
+  percentage: number | null;
 }
 
 // Single category amount used in the cashflow breakdown (top-5 spese/entrate per categoria).
