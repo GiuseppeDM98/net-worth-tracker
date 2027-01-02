@@ -14,7 +14,7 @@ Next.js app for Italian investors: net worth, assets, cashflow, dividends, perfo
 ## Current Status
 - Stack: Next.js 16, React 19 **with the React Compiler on** (since 2026-10-05), TypeScript 5, Tailwind v4, Firebase, Vitest, Framer Motion, Recharts, Yahoo Finance, Borsa Italiana scraping, Anthropic.
 - Tests: Vitest in `__tests__/` (one file per pure module); Vitest runs twice, under `TZ=Europe/Rome` and under `TZ=UTC`, and both must be green (owner, 2026-12-22); Playwright specs in `e2e/` (the projects and the traps: doc/guide/e2e-playwright.md; the full run and its known flakes: doc/guide/e2e-suite.md). Every date fixture sits at noon, the ones beside midnight are named by the Italian clock.
-- **The hand of the icons** (2027-01-02, on `develop`, not in production): three costume tokens set every lucide icon's stroke, and a route's icon is the page's emblem where a costume draws it — Egeo's twelve, Orbita keeps lucide (temi.md § Il costume). Open: doc/esperienza/ (README § 6: publish ESP-42, the owner's phone check of the tile «App» and of the Panoramica's figures, the cron's first run of 1 January 2027, `mobile:census` + `mobile:budget` from 5 January 2027). Next: ESP-43.
+- **The hand of the icons** (2027-01-02, in production since the same day): three costume tokens set every lucide icon's stroke, and a route's icon is the page's emblem where a costume draws it — Egeo's twelve, Orbita keeps lucide (temi.md § Il costume). Open: doc/esperienza/ (README § 6: the owner's phone check of the tile «App» and of the Panoramica's figures, the cron's first run of 1 January 2027, `mobile:census` + `mobile:budget` from 5 January 2027). Next: ESP-43.
 
 ## Architecture Snapshot
 - App Router; protected pages under `app/dashboard/*`.
