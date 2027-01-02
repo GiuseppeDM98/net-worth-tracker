@@ -33,4 +33,5 @@ test('the navigation draws the page emblems where lucide drew', async ({ page })
   const egeo = await readPhoneShell(page, 'egeo');
   expectEmblemGlyphs(egeo.bar, standard.bar, 3, 20);
   expectEmblemGlyphs(egeo.routes, standard.routes, 8, 20);
+  expectEmblemGlyphs(egeo.menu, standard.menu, 1, 16);
 });

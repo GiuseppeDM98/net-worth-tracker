@@ -6,7 +6,7 @@
  */
 import { expect, test } from '@playwright/test';
 import { afterIdle, settledBox } from './atRest';
-import { SETTINGS_GENERALE_TAB_SIGNATURE, SETTINGS_SPESE_TAB_SIGNATURE, holdChunks, probeChunks } from './chunkProbe';
+import { SETTINGS_GENERALE_TAB_SIGNATURE, SETTINGS_SPESE_TAB_SIGNATURE, holdChunks, probeChunks, readChunk } from './chunkProbe';
 
 const CASES = [
   { tab: 'spese', label: 'Spese', signature: SETTINGS_SPESE_TAB_SIGNATURE, tile: 'Conti di default' },
@@ -46,8 +46,9 @@ test('Impostazioni asks for a tab\'s code again at the next press when its downl
   let refused = 0;
   const chunks = probeChunks(page, SETTINGS_SPESE_TAB_SIGNATURE);
   await page.route(/\/_next\/static\/chunks\/.+\.js(\?|$)/, async (route) => {
-    const response = await route.fetch({ maxRetries: 2 });
-    const body = await response.text();
+    const chunk = await readChunk(route);
+    if (!chunk) return;
+    const { response, body } = chunk;
     if (failing && body.includes(SETTINGS_SPESE_TAB_SIGNATURE)) {
       refused++;
       await route.abort();
