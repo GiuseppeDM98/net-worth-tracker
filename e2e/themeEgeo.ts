@@ -1,6 +1,6 @@
 /**
  * The Egeo costume specs' shared setup (a helper, not a spec: the FILENAME chooses the project —
- * `theme.egeo.spec.ts` runs at 1440, `theme.egeo.mobile.spec.ts` at 390).
+ * `theme.egeo.spec.ts` runs at 1440, `theme.egeo.mobile.spec.ts` at 390, `theme.egeo.tablet.spec.ts` on both tablets).
  *
  * THE TRAP (doc/guide/temi.md § Il costume, `e2e/motion.layout.spec.ts`): the account's `colorTheme`
  * overrides `localStorage` once signed in, so a spec that needs Egeo writes the preference on the
@@ -8,7 +8,7 @@
  * The account is the base one, shared by the whole suite: `restoreColorTheme` runs in `afterAll`. A spec of
  * another fixture account (Analisi's) passes its uid to both.
  */
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { FIRESTORE_DOCUMENTS } from './emulator';
 import { atRest } from './atRest';
 
@@ -86,4 +86,33 @@ export function styleOf(page: Page, selector: string, properties: readonly strin
     },
     { selector, properties: [...properties] },
   );
+}
+
+/** A route link of the shell: its box, and each drawing it holds with that box. */
+export interface NavLinkGlyphs {
+  href: string;
+  link: number[];
+  glyphs: { lucide: boolean; box: number[] }[];
+}
+
+/** Every dashboard link under `links`, with what it draws in the current medium. Layout boxes (`offset*`, the computed size), never animated ones. */
+export function readNavGlyphs(links: Locator): Promise<NavLinkGlyphs[]> {
+  return links.evaluateAll((nodes) =>
+    (nodes as HTMLElement[]).map((node) => ({
+      href: node.getAttribute('href') ?? '',
+      link: [node.offsetWidth, node.offsetHeight],
+      glyphs: [...node.querySelectorAll('svg')].filter((svg) => svg.getClientRects().length > 0).map((svg) => ({
+        lucide: svg.classList.contains('lucide'),
+        box: [parseFloat(getComputedStyle(svg).width), parseFloat(getComputedStyle(svg).height)],
+      })),
+    })),
+  );
+}
+
+/** Egeo beside the default theme: one emblem per link at `size`px, every link's box unmoved. */
+export function expectEmblemGlyphs(egeo: NavLinkGlyphs[], standard: NavLinkGlyphs[], links: number, size: number): void {
+  expect(egeo.map((item) => item.href)).toHaveLength(links);
+  for (const item of egeo) expect(item.glyphs, item.href).toEqual([{ lucide: false, box: [size, size] }]);
+  for (const item of standard) expect(item.glyphs, item.href).toEqual([{ lucide: true, box: [size, size] }]);
+  expect(egeo.map(({ href, link }) => [href, link])).toEqual(standard.map(({ href, link }) => [href, link]));
 }

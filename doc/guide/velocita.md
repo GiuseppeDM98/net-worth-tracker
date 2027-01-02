@@ -97,7 +97,8 @@ papaparse 6,1. Le ultime tre sono misurate e scartate: nessuna sessione le prend
   «Draft Release Temp.md», e lo stash si ferma a metà). **Le due
   build si fanno a freddo** (2026-12-07): una `.next-perf` rimasta da una build precedente ha letto fino a 4 KB gz in
   meno della build a freddo degli stessi sorgenti, e una crescita vera è passata per «0,2» — `rm -rf .next-perf` prima
-  di ciascuna delle due misure. **Un commit più vecchio non compila sui `validator.ts` delle build più nuove**
+  di ciascuna delle due misure. Dal 2027-01-02 `next build` non usa più quella memoria (`next.config.ts`): la cancellazione serve ancora
+  quando il genitore è di prima. **Un commit più vecchio non compila sui `validator.ts` delle build più nuove**
 (2026-12-09): `perf:build` fa il type-check di tutto il `tsconfig`, e i file generati in `.next/types`,
 `.next/dev/types`, `.next-e2e/dev/types` e `.next-e2e-build/types` nominano route che il genitore non ha ancora
 (TS2307, «Failed to type check») — si cancellano prima della build del genitore, come ogni file `.next*` generato
@@ -129,6 +130,7 @@ papaparse 6,1. Le ultime tre sono misurate e scartate: nessuna sessione le prend
 
 | Data | Route | Da → a (KB gz) | PR | Perché |
 |---|---|---|---|---|
+| 2027-01-02 | /dashboard/allocation | Allocazione 627 → 628 (627,0 → 627,2) | Le icone nella mano del costume, gli emblemi nella navigazione | **La shell, comune a ogni pagina**: `components/layout/NavGlyph.tsx`, `settingsNavItem` e `NavItem.emblem`, da +0,2 a +0,3 KB gz su ogni route della dashboard; solo Allocazione ha superato il tetto. develop @96169042 contro il ramo, `perf:build`, stessa macchina (Windows, Node 24), stesso giorno. Entro 1 KB; il proprietario chiesto comunque, perché la stima della spec era 0,2: «alza il tetto» |
 | 2026-12-31 | Compravendita | 610 → 611 (609,4 → 610,1) | Il prefetch dei link della shell aspetta la pagina | **La shell, comune a ogni pagina**: `ShellPrefetchGate`, `lib/utils/shellPrefetch.ts` e gli ascoltatori di `SceneLink`, +0,7 KB gz su ogni route della dashboard; solo Compravendita ha superato il tetto. develop @f0f871e4 contro il ramo, `perf:build`, stessa macchina (Windows, Node 24), stesso giorno. Entro 1 KB, senza chiedere |
 | 2026-12-30 | Allocazione · Compravendita | Allocazione 626 → 627 (625,7 → 626,1) · Compravendita 609 → 610 (609,0 → 609,4) | La Panoramica con le cifre nell'HTML | **Il router di Next, comune a ogni pagina**: `experimental.useOffline` (doc/guide/panoramica.md § Per-page blind spots) ci porta l'attesa della rete, 0,7 KB gz contro lo stesso ramo senza l'opzione; le altre route restano sotto il loro tetto. develop @c7e6fc2f contro il ramo, `perf:build` a freddo, stessa macchina (Windows, Node 24), stesso giorno. Entro 1 KB, senza chiedere |
 | 2026-12-29 | /dashboard/allocation | Allocazione 624 → 626 (623,9 → 625,2) | Analisi risponde da un riepilogo di pagina | **Codice comune, da −1,0 a +1,3 KB gz sulle pagine**: `readList` e `keepHeldList` (una lista senza risposta è una lettura fallita) e la riga «il server non ha risposto» dell'intestazione (doc/guide/stati.md); su Allocazione Turbopack ne fa un chunk in più (31 → 32). develop @93eebc0d contro il ramo, `perf:build`, stessa macchina (Windows, Node 24), stesso giorno. **Oltre 1 KB: accettato dal proprietario il 2026-12-30** |

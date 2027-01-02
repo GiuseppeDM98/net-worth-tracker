@@ -44,6 +44,10 @@
  * `var(--costume-tip-shadow)` in `chartTip.ts`; the «off» case with Orbita's grid at `1 5`; the filter case with a
  * `url(#glow)` in Egeo's block; the series' case with a `stroke-width` on the curves; the ring's case with the mask's hole at 100 %.
  *
+ * The hand of the icons (2027-01-02): three more properties and one rule. Seen red that day with `:not(.icon-own-stroke)`
+ * dropped, with an icon given an inline stroke, with Orbita's stroke at 1, with Egeo's cap at `butt` and with a
+ * `strokeWidth` without the class.
+ *
  * The piece's slot and the wait's steps (2027-01-01): the sixtieth property, and the one loop a costume has. Seen red that
  * day: the motion case with one `animation:` moved out of its media query; the slot's case with its margin written `1rem`; the motion case with two steps' thresholds swapped; the gate case with the gate off the steps' first rule.
  */
@@ -179,8 +183,8 @@ describe('every costume rule is gated, and nothing outside the section paints wi
 const POPPER_SHEET_RADIUS = 'var(--costume-control-frame-radius, 10px) var(--costume-control-frame-radius, 10px) 0 0';
 
 describe('the scope properties', () => {
-  it('lists the sixty properties in the contract order', () => {
-    expect(COSTUME_SCOPE_PROPERTIES).toHaveLength(60);
+  it('lists the sixty-three properties in the contract order', () => {
+    expect(COSTUME_SCOPE_PROPERTIES).toHaveLength(63);
     expect(COSTUME_SCOPE_PROPERTIES).toEqual([
       '--radius',
       '--radius-2xl',
@@ -242,6 +246,9 @@ describe('the scope properties', () => {
       '--costume-tip-border',
       '--costume-tip-shadow',
       '--costume-piece-height',
+      '--costume-icon-stroke',
+      '--costume-icon-cap',
+      '--costume-icon-join',
     ]);
   });
 
@@ -251,6 +258,83 @@ describe('the scope properties', () => {
       expect(body, `${theme}'s light scope block`).not.toBeNull();
       for (const property of COSTUME_SCOPE_PROPERTIES) expect(body, `${theme}: ${property}`).toContain(`${property}:`);
     }
+  });
+});
+
+describe('the hand of the icons', () => {
+  const HAND = ['--costume-icon-stroke', '--costume-icon-cap', '--costume-icon-join'];
+
+  it('is never thinner than 1.3 in any scope block that declares it', () => {
+    for (const theme of COSTUME_THEMES) {
+      for (const header of [`[data-theme="${theme}"] [data-costume-scope]`, `.dark[data-theme="${theme}"] [data-costume-scope]`]) {
+        const declared = /--costume-icon-stroke:\s*([^;]+);/.exec(themeBlockBody(header) ?? '')?.[1];
+        if (declared !== undefined) expect(Number(declared), header).toBeGreaterThanOrEqual(1.3);
+      }
+    }
+  });
+
+  it.each(['egeo', 'orbita'])('%s keeps lucide’s own pen, in both modes', (theme) => {
+    const light = themeBlockBody(`[data-theme="${theme}"] [data-costume-scope]`)!;
+    for (const [property, off] of [['--costume-icon-stroke', '2'], ['--costume-icon-cap', 'round'], ['--costume-icon-join', 'round']]) {
+      expect(new RegExp(`${property}:\\s*([^;]+);`).exec(light)?.[1], property).toBe(off);
+      expect(themeBlockBody(`.dark[data-theme="${theme}"] [data-costume-scope]`) ?? '').not.toContain(property);
+    }
+  });
+
+  // The rule beats the attribute, so a `strokeWidth` prop is silently lost in a costume without the class.
+  it('is asked to keep every lucide stroke width a component sets, but outside the scope', () => {
+    const lost: string[] = [];
+    // A scan that finds nothing passes on nothing: the milestone's check is the one it must see.
+    const seen: string[] = [];
+    for (const file of [...listFiles('app'), ...listFiles('components')]) {
+      // The registration's checklist is not in the scope: a costume never reaches it.
+      if (file === 'components/auth/PasswordRequirements.tsx') continue;
+      const text = source(file);
+      const names = [...text.matchAll(/import\s*\{([^}]*)\}\s*from\s*['"]lucide-react['"]/g)].flatMap((match) =>
+        match[1].split(',').map((name) => name.trim().split(/\s+as\s+/).pop()!).filter(Boolean),
+      );
+      for (const name of names) {
+        for (const element of text.matchAll(new RegExp(`<${name}\\b[^<]*?\\sstrokeWidth=[^<]*`, 'g'))) {
+          seen.push(`${file}: ${name}`);
+          if (!element[0].includes('icon-own-stroke')) lost.push(`${file}: ${name}`);
+        }
+      }
+    }
+    expect(seen).toContain('components/goals/tiles/MilestoneTile.tsx: Check');
+    expect(lost).toEqual([]);
+  });
+
+  it('is handed back to lucide on paper', () => {
+    const print = walk(splitSection().section).declarations.filter(({ selectors }) => selectors[0] === '@media print');
+    const values = Object.fromEntries(print.map(({ property, value }) => [property, value]));
+    for (const property of HAND) expect(values[property], property).toBe('initial !important');
+  });
+
+  it('reaches every lucide icon in scope but one that keeps its own stroke, lucide’s values as the fallbacks', () => {
+    const rule = walk(splitSection().section).declarations.filter(({ selectors }) => selectors[selectors.length - 1].includes('.lucide'));
+    expect([...new Set(rule.map(({ selectors }) => selectors.join(' › ')))]).toEqual([`${GATE} .lucide:not(.icon-own-stroke)`]);
+    expect(Object.fromEntries(rule.map(({ property, value }) => [property, value]))).toEqual({
+      'stroke-width': 'var(--costume-icon-stroke, 2)',
+      'stroke-linecap': 'var(--costume-icon-cap, round)',
+      'stroke-linejoin': 'var(--costume-icon-join, round)',
+    });
+  });
+
+  it('is escaped by no lucide icon with an inline stroke, and kept out by the milestone’s check', () => {
+    const offenders: string[] = [];
+    for (const file of [...listFiles('app'), ...listFiles('components')]) {
+      const text = source(file);
+      const names = [...text.matchAll(/import\s*\{([^}]*)\}\s*from\s*['"]lucide-react['"]/g)].flatMap((match) =>
+        match[1].split(',').map((name) => name.trim().split(/\s+as\s+/).pop()!).filter(Boolean),
+      );
+      for (const name of names) {
+        for (const element of text.matchAll(new RegExp(`<${name}\\b[^<]*`, 'g'))) {
+          if (/style=\{\{[^}]*strokeWidth/.test(element[0])) offenders.push(`${file}: ${name}`);
+        }
+      }
+    }
+    expect(offenders).toEqual([]);
+    expect(source('components/goals/tiles/MilestoneTile.tsx')).toMatch(/<Check className="icon-own-stroke [^"]*"[^>]*strokeWidth=\{3\}/);
   });
 });
 

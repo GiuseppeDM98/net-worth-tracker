@@ -99,7 +99,7 @@
   red chip. Which file follows which depends on the workers: the red comes and goes.
 - **A test that holds a chunk back never waits for `load`** (2026-12-25): asked for before the page has loaded, the chunk keeps `load` from
   firing (`assets.rows.mobile.spec.ts`, 120 s on `page.goto`). `domcontentloaded`, as every caller of `holdChunks`.
-- **«Cashflow keeps the movement dialogs out of its first JavaScript…»** (`bundle.lazy.spec.ts`, 2026-12-26): one «flaky» in a full run, `apiResponse.text: Response has been disposed` in `holdChunks` — the test ending while the body of a chunk passing through its route was still being read. Again on Patrimonio's on 2026-12-27, reproduced (10 of 12 tests that end with chunks in flight) and closed: the handler lets a disposed response go (`chunkProbe.ts`).
+- **«Cashflow keeps the movement dialogs out of its first JavaScript…»** (`bundle.lazy.spec.ts`, 2026-12-26): one «flaky» in a full run, `apiResponse.text: Response has been disposed` in `holdChunks` — the test ending while the body of a chunk passing through its route was still being read. Again on Patrimonio's on 2026-12-27, reproduced (10 of 12 tests that end with chunks in flight) and closed: the handler lets a disposed response go (`chunkProbe.ts`). Once more on 2027-01-02, in «FIRE says a whole tab did not download…», whose own handler, as four others of the file, had no such guard: they all read a chunk through `readChunk` now.
 - **«Andamento from the tab bar…»** (`assets.andamento.spec.ts`, 2026-12-30): one «flaky» in a full run, the colour of Bitcoin's cell in «Valore €» read empty. **Traced and closed that day — NOT a flake but a race of the test**: until the trades are read the change is gross and its cell plain by design, and the colour was read once, before the sentence «Al netto di acquisti e vendite» that waits for them; the sentence comes first now.
 - **What a verification writes on the base account is a red of the next full run** (2026-12-07/08, twice in one session — NOT flakes).
   Worker 0 is the base project (`demo-net-worth`, `test-user-1`), the same `dev:emulator` shows, and
@@ -290,8 +290,8 @@ whole run AT ONE WORKER, on the Windows machine (8 logical cores, 31,5 GB, Playw
   stylesheet, never the test: `--foreground` of `.dark[data-theme=retro-arcade]` in `.next-e2e-build/static/chunks/*.css`
   against `app/globals.css`. It came back on 2026-12-31, `--force` included (the new rules in no stylesheet of the build,
   the JavaScript new), so `e2eBuild.mjs` now drops `cache/turbopack` before every build (`dropBundlerCache`,
-  `__tests__/buildFingerprint.test.ts`). `perf:build` has no such guard: `.next-perf` is deleted by hand before a measure
-  (doc/guide/velocita.md).
+  `__tests__/buildFingerprint.test.ts`). On 2027-01-02 it reached production, and the cache is off for every `next build` since, `perf:build` included
+  (doc/guide/server.md § Server Layer and API Authorization).
 - **The measures of 2026-11-13 that still hold**: the first visit of each page costs `next dev` 20,6 s in a whole run (49
   paths, 1236 requests; `.next-e2e/dev/cache` is Turbopack's persistent cache, 1,3 GB) — gone on the build; the six logins
   are slower on `next dev` (15,9 s against 3,7 that day); before lever 2, `global-setup`'s eight seeds were ~5 s each in

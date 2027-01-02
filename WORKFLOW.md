@@ -290,6 +290,8 @@ measures in `doc/guide/collaudo.md` (moved there whole on 2026-11-18).
   a throwaway spec renders them, before and after. **The PR's Vercel preview shows no AI surface** (owner, 2026-11-07):
   it holds the demo account alone.
 - **A window for the owner, only if they ask to see something live**: `scripts/collaudo-finestre.mts` (the guide).
+- **A drawing is judged before it is kept** (owner, 2027-01-02): emblems and icons go on one sheet at their smallest
+  size (16px, 12px), light and dark; what reads badly is shown to the owner with two alternatives, before the gates.
 
 ### Obligation 4 — automate it here
 

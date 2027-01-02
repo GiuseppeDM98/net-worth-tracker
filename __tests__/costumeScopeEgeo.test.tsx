@@ -34,21 +34,26 @@ beforeEach(() => {
 
 const TEMPLE = 'M2 8 L11 2 L20 8 M4 8 V18 M8 8 V18 M14 8 V18 M18 8 V18 M2 20 H20';
 const AMPHORA =
-  'M8 2 H14 M9 2 V5 M13 2 V5 M9 5 C4 7 4 14 8 18 H14 C18 14 18 7 13 5 M9 20 H13 M10 18 V20 M12 18 V20 M9 3.5 C6 4 5.5 7 7 9 M13 3.5 C16 4 16.5 7 15 9';
+  'M8 2.5 H14 M9.5 2.5 V6 M12.5 2.5 V6 M9.5 6 C5.5 8.5 6 14.5 9 18 H13 C16 14.5 16.5 8.5 12.5 6 M9.5 4 C4.5 3.5 3.5 8 6.5 10.5 M12.5 4 C17.5 3.5 18.5 8 15.5 10.5 M8 20.5 H14';
 const WAVES =
-  'M2 9 C4 6 6 6 7 9 C8 12 10 12 11 9 C12 6 14 6 15 9 C16 12 18 12 20 9 M2 15 C4 12 6 12 7 15 C8 18 10 18 11 15 C12 12 14 12 15 15 C16 18 18 18 20 15';
+  'M2 8.5 C5 4 8 4 11 8.5 C14 13 17 13 20 8.5 M2 15.5 C5 11 8 11 11 15.5 C14 20 17 20 20 15.5';
 
-// 2026-11-23: one mark per page. Each a single path at 22 × 22, but Previdenza's shield: two circles.
+// One mark per page. Each a single path at 22 × 22, but the owl and the wheel: a path and two circles (2027-01-02).
 const PAGE_PATHS: Partial<Record<EmblemPage, string>> = {
   analisi: 'M11 3 V19 M7 19 H15 M4 6 H18 M4 6 L2 12 H6 Z M18 6 L16 12 H20 Z',
-  rendimenti: 'M6 19 C9 15 11 10 12 3 M9 15 C7 15 5 13 5 11 C7 11 9 13 9 15 M11 10 C9 9 8 7 9 5 C11 6 11 8 11 10',
-  storico: 'M5 4 H15 C17 4 17 7 15 7 H5 M5 4 C3 4 3 7 5 7 M7 7 V18 M13 7 V18 M5 18 H15 C17 18 17 21 15 21 H5 C3 21 3 18 5 18',
+  rendimenti: 'M11 20 V9 M11 14 C6.5 14 3.5 11.5 3.5 7 C8 7 11 9.5 11 14 Z M11 10 C15.5 10 18.5 7.5 18.5 3 C14 3 11 5.5 11 10 Z',
+  storico: 'M6 3 H18 V16.5 M6 3 C4 3 3 4 3 6.5 H6 M6 3 V17 C6 19 7 20 9 20 H17 C19 20 20 18.5 20 16.5 H9.5 M9 8 H15 M9 12 H15',
   allocazione: 'M3 19 V3 H19 V15 H7 V7 H15 V11 H11',
-  fire: 'M11 3 C14 7 16 10 14 13 C16 12 17 14 16 16 C15 19 7 19 6 16 C5 13 8 9 11 3 M9 20 H13',
-  'hall-of-fame': 'M7 19 C2 15 2 7 7 3 M15 19 C20 15 20 7 15 3 M5 15 L3 14 M4 11 L2 10 M5 7 L3 6 M17 15 L19 14 M18 11 L20 10 M17 7 L19 6',
-  assistente: 'M3 12 H14 C16 12 18 11 20 9 C19 13 17 17 11 17 C7 17 4 15 3 12 Z M11 12 C11 10 12 9 11 7',
-  impostazioni: 'M6 4 H16 M6 4 C4 4 4 7 6 7 M16 4 C18 4 18 7 16 7 M6 7 H16 M8 7 V18 M11 7 V18 M14 7 V18 M6 18 H16 M5 20 H17',
+  fire: 'M11 2 C12 6 17 8 17 13 C17 17 14 20 11 20 C8 20 5 17 5 13 C5 11 6 9 8 8 C8 10 9 11 10 11 C9 8 10 4 11 2 Z M11 20 C9.5 19 9.5 16 11 14 C12.5 16 12.5 19 11 20',
+  'hall-of-fame': 'M5 3 H17 C17 10 14.5 13 11 13 C7.5 13 5 10 5 3 Z M11 13 V19 M7 19 H15 M5 5 C1.5 5 2 10 6.5 10 M17 5 C20.5 5 20 10 15.5 10',
+  previdenza: 'M11 2.5 L19 5 V11 C19 15.5 15.5 18.5 11 20.5 C6.5 18.5 3 15.5 3 11 V5 Z M11 7 V15 M7.5 10.5 H14.5',
 };
+
+/** The two marks drawn with circles too: the owl’s eyes, the wheel’s rim and hub. */
+const ROUND_ARTS = [
+  ['assistente', 'M4 3.5 L7.5 5.5 H14.5 L18 3.5 V12 C18 17 14.5 20 11 20 C7.5 20 4 17 4 12 Z M11 13 V15', ['8 10.5 2.2', '14 10.5 2.2']],
+  ['impostazioni', 'M11 2.5 V8.5 M11 13.5 V19.5 M2.5 11 H8.5 M13.5 11 H19.5 M5 5 L9.2 9.2 M12.8 12.8 L17 17 M17 5 L12.8 9.2 M9.2 12.8 L5 17', ['11 11 8.5', '11 11 2.5']],
+] as const;
 
 /** The page header inside the dashboard's scope, or outside any. */
 function renderHeader({ emblem, inScope = true }: { emblem?: EmblemPage; inScope?: boolean } = {}) {
@@ -117,18 +122,15 @@ describe('PageHeader in Egeo', () => {
     expect(svgs.map((svg) => [...svg.querySelectorAll('path')].map((path) => path.getAttribute('d')))).toEqual([[d], [d]]);
   });
 
-  it('draws Previdenza’s shield as two circles on one centre, at both sizes', async () => {
-    for (const svg of await drawnEmblems(renderHeader({ emblem: 'previdenza' }).container)) {
-      expect(svg.querySelectorAll('path')).toHaveLength(0);
-      expect([...svg.querySelectorAll('circle')].map((circle) => ['cx', 'cy', 'r'].map((name) => circle.getAttribute(name)).join(' '))).toEqual([
-        '11 11 8',
-        '11 11 3',
-      ]);
+  it.each(ROUND_ARTS)('draws the %s mark, its path and its two circles, at both sizes', async (page, d, rounds) => {
+    for (const svg of await drawnEmblems(renderHeader({ emblem: page }).container)) {
+      expect([...svg.querySelectorAll('path')].map((path) => path.getAttribute('d'))).toEqual([d]);
+      expect([...svg.querySelectorAll('circle')].map((circle) => ['cx', 'cy', 'r'].map((name) => circle.getAttribute(name)).join(' '))).toEqual(rounds);
     }
   });
 
   it('draws twelve arts, no two alike, each an ornament stroked at 1,6 on a 22 × 22 box', async () => {
-    const pages: EmblemPage[] = ['panoramica', 'patrimonio', 'cashflow', 'previdenza', ...(Object.keys(PAGE_PATHS) as EmblemPage[])];
+    const pages: EmblemPage[] = ['panoramica', 'patrimonio', 'cashflow', 'assistente', 'impostazioni', ...(Object.keys(PAGE_PATHS) as EmblemPage[])];
     const arts = new Set<string>();
     for (const page of pages) {
       const { container, unmount } = renderHeader({ emblem: page });

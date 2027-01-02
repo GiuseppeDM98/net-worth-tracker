@@ -11,6 +11,7 @@ rules below name.
   `lib/hooks/useSceneNavigation.ts`, `lib/utils/viewTransition.ts`, `lib/utils/themeTransition.ts`, the `::view-transition-*` rules in `app/globals.css`, `next.config.ts`
 - **Navigation**: `lib/constants/navigation.ts` (`assistantNavItem`), `components/layout/SceneLink.tsx`,
   `components/layout/{Sidebar,BottomNavigation,SecondaryMenuDrawer}.tsx` (`AppSidebar`, `NavItems`, `AddExpenseFab`),
+  `components/layout/NavGlyph.tsx` (a route's icon everywhere the shell draws one, temi.md § Il costume; `settingsNavItem` for Impostazioni),
   `components/layout/TabletRail.tsx` (a tablet in landscape, since 2026-10-16), the `tablet-landscape` custom variant
   in `app/globals.css`, `components/ui/sidebar.tsx` (`SIDEBAR_WIDTH_ICON`, `sidebarMenuButtonVariants`)
 - **Prefetch**: `components/layout/ShellPrefetchGate.tsx`, `lib/utils/shellPrefetch.ts`, `e2e/shell.prefetch.spec.ts`
@@ -21,7 +22,7 @@ rules below name.
 - **The installed app**: `app/manifest.ts`, `scripts/buildAppIcons.mts` (`npm run icons:build`), `public/icons/`,
   `__tests__/appManifest.test.ts`; the install offer: `lib/utils/installPrompt.ts` (the script in `<head>` of `app/layout.tsx`), `lib/hooks/useInstallState.ts`, the tile in `components/settings/tabs/AspettoTab.tsx`, `__tests__/installPrompt.test.ts`
 - **Specs**: `e2e/shell.boot.spec.ts`, `e2e/shell.boot.mobile.spec.ts`, their helper `e2e/shellBoot.ts`;
-  `e2e/cashflow.split.spec.ts` (a `PageTabs` panel's name)
+  `e2e/cashflow.split.spec.ts` (a `PageTabs` panel's name), `e2e/shell.align{,.mobile}.spec.ts` (the icon rail and «Altro»)
 
 ## Navigation
 - **The shell renders BEFORE Firebase Auth resolves** (2026-09-28): `app/dashboard/layout.tsx` keeps the
@@ -69,6 +70,7 @@ rules below name.
   `dvd-`), the memory is per tab, and the page passes `active` so the one `role="alert"` of `PageRest` is remounted
   for the tab that shows (doc/guide/cashflow.md § The tabs load their code on demand). A locator on a Cashflow
   phone spec scopes to the tabpanel by name (`getByRole('tabpanel', { name: 'Budget' })`) or counts only what is visible.
+- **A route's icon is `NavGlyph`, and the icon rail keeps its 44px** (2027-01-02): in the collapsed 1440 sidebar `sidebarMenuButtonVariants` drops its gap (the label shrinks to nothing, the gap did not: every icon sat 4px left) and the account button draws the avatar alone — name and e-mail `sr-only`, the chevron and the wait's lines hidden. In «Altro» every route starts on one line, the Assistente too. Held by `e2e/shell.align{,.mobile}.spec.ts` and `__tests__/sidebarShadcnOverrides.test.ts`. A delegate's «Vedi: …» is read, not drawn, in the rail (it was squeezed to nothing before).
 - **Single source for nav arrays**: `lib/constants/navigation.ts` — Sidebar, BottomNavigation and SecondaryMenuDrawer all
   import from it, never redeclare inline. **A route link in the shell is a `SceneLink`** (`components/layout/SceneLink.tsx`,
   a `next/link` whose plain left click runs the page scene — modifier clicks, `target` and the caller's own

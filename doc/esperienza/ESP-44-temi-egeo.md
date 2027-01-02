@@ -33,6 +33,8 @@
 **Owner's.** 91 (the comp, whole); 83 and 88 (the charts in the costume, the drawings beside
 the words); the Costume Rule's five limits, kept; **135** (2026-12-06): a month to come keeps its name at full opacity — only its empty box is dimmed, at 55 %. The comp dims the whole metope, name included: a difference from the comp, the owner's.
 
+**Added on 2027-01-02, the owner's.** Nine emblems were redrawn from a sheet (Patrimonio, Cashflow, Rendimenti, Storico, Hall of Fame, FIRE, Previdenza, Assistente, Impostazioni): where a comp shows an older mark, the module is right and the difference is this one. The frieze keeps its laurel and wave, which the owner has not looked at: show them on the sheet (WORKFLOW.md § 3).
+
 **Adopted, reversible.**
 - The frieze stands in the band's place on the Panoramica at ≥ 1440 (one rule of the gated section, § 4.5): the comp draws the frieze alone under the header; a band of dashes above two gold rules would be the same ornament twice.
 - A month that closed at the same total carries a level stroke, and a month whose month before has no snapshot is empty: the comp shows neither case.
@@ -85,7 +87,7 @@ The light block holds all sixty-three; the dark block only what differs (the lis
 
 ### 4.4 The module — [costumi/egeo.tsx.txt](costumi/egeo.tsx.txt) → `components/costumes/egeo.tsx`
 
-Copied as it is. It holds: the twelve page emblems (today's twelve, redrawn nowhere: temple (the fallback, and `pages.panoramica` beside it, as the navigation reads it), amphora, waves, balance, laurel, scroll, wreath, meander, flame, shield, lamp, column — one tone, the ornament); the hero curve's parts (a gold base line under the curve, and a rhombus on the last point); the
+Copied as it is. It holds: the twelve page emblems (the twelve of today, nine of them redrawn on 2027-01-02 — owner's choice; `comp/01-egeo-*.html` still show the older ones, the module is the reference: temple (the fallback, and `pages.panoramica` beside it, as the navigation reads it), amphora, waves, balance, sprout, scroll, cup, meander, flame, shield, owl, wheel — one tone, the ornament); the hero curve's parts (a gold base line under the curve, and a rhombus on the last point); the
 drawing beside an absence (the Patrimonio's amphora lying on its side, on a ground line); the wait's five steps (a meander of five modules that light one after another); the piece's component. Every paint
 is a token of `COSTUME_PAINT`, `chartPaint` or `paintAt`: no literal colour.
 
@@ -125,11 +127,12 @@ component (in the module) only draws its model. The slot is 58px high (`COLOR_TH
 
 - **The year's module.** `lib/utils/costumeYear.ts` (new, the attachment) with its test file; `knip` sees it used by this costume's selector alone until the next one lands.
 - **The band's rule.** The gated section gains the one `:has()` rule of § 4.5 and `__tests__/themeCostume.test.ts` a case that reads it (U8). The slot's component and `__tests__/costumePieceSlot.test.tsx` do not change: the slot's height is the scope's `--costume-piece-height`, 58px in the attachment.
-- **The emblems stay, unchanged.** Egeo's twelve marks already live in `components/costumes/egeo.tsx`, the temple under `pages.panoramica` too: the attachment replaces that file and draws the same twelve paths.
+- **The emblems stay as they are today.** Egeo's twelve marks already live in `components/costumes/egeo.tsx`, the temple under `pages.panoramica` too: the attachment replaces that file and draws the same twelve arts (the nine redrawn on 2027-01-02 are in it too).
 - **Egeo's Playwright heights.** The 12px eyebrows are 3px taller than today's on every tile (12px on the inherited 1.5 line), and the Panoramica at ≥ 1440 gains the 58px slot with its 16px margin and loses the band's 23px: X1 re-records what `e2e/theme.egeo*.spec.ts` holds.
 
 ## 5. Constraints and traps
 
+- **ESP-42's two checks this session turns red** (added 2027-01-02): `themeCostume.test.ts` «keeps lucide's own pen» holds `egeo` at 2 / round / round — take it off that list when the costume brings its hand (stroke 1.6), and update temi.md's «Egeo and Orbita declare the three at «off»»; and K8 (`themeCostumeContrast`) reads the whole module as text, so the `COSTUME_PAINT.primary` of the month's metope makes `egeo` a held costume although its emblems are one tone: add `egeo · light` and `egeo · dark` to the case's expected list.
 - **The labels of this series never enter the code** (index rule 2).
 - **No literal colour under `components/costumes/`** (the scan of `__tests__/costumeParts.test.ts`): a tone the costume needs and no token gives is `--costume-accent`, declared in the scope blocks.
 - **Every figure stays Geist Mono**, a digit inside a heading included (`.costume-figure`, `components/ui/heading-text.tsx`); a piece prints its figures in `font-mono`, outside any heading.
@@ -194,6 +197,14 @@ No rules, no index, no migration, no environment variable.
 - `Draft Release Temp.md` — prepended: one line for the user on the theme as it looks now (its name, its world, its piece on the Panoramica).
 - CLAUDE.md — «Latest» replaced; the Themes line.
 - `doc/esperienza/README.md` § 6 — the row of 44 to `merged`.
+
+## 9 bis. The toasts (decision 176, added on 2027-01-02)
+
+The Toaster is outside the scope today (`app/layout.tsx`, above the dashboard layout): this session puts it in — the
+mechanism every costume will use, palette themes and the access pages unchanged to the pixel — and dresses Egeo's
+toasts: the frame and corner of its tiles, Marcellus on the title, the three severities still told apart by icon and
+colour. `DESIGN.md` → The Costume Rule and temi.md's «the toaster … out of scope» are rewritten in the same commit.
+Show the owner the three toasts, light and dark, before the gates.
 
 ## 10. Declared out of scope
 

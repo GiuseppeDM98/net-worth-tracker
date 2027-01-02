@@ -10,7 +10,7 @@
 
 ## 1. The problem today (evidence on the code)
 
-- **Orbita draws one planet on every page.** `lib/constants/themeCostume.ts:174` — `orbita: { fallback: ORBITA_PLANET, pages: {} }` @ a17ae44d; in the code this session starts from, `components/costumes/orbita.tsx` with the planet as `fallback` and as `pages.panoramica`, and no other page. The comp gives each of the twelve pages its own two-tone mark.
+- **Orbita draws one planet on every page.** `lib/constants/themeCostume.ts:174` — `orbita: { fallback: ORBITA_PLANET, pages: {} }` @ a17ae44d; in the code this session starts from, `components/costumes/orbita.tsx` with the planet as `fallback` and `pages: {}`. ESP-42's `__tests__/navGlyph.test.tsx` expects lucide for Patrimonio from the real Orbita module (a costume with one emblem for every page): this session replaces it with a stub whose `pages` is empty. The comp gives each of the twelve pages its own two-tone mark.
 - **Its charts are Default's in Orbita's colours**, its tooltip a plain card, an empty tile and a loading page carry no drawing; the scope blocks (`app/globals.css:956-997`) hold the twenty-three properties of 2026-11-22 and the forty others at «off».
 - **The labels are 10px and the hand of the icons is lucide's** (2px, round): the comp sets the tile eyebrows at 12px, the page label at 13px, the wordmark at 16px, and squares the icons' caps.
 
@@ -105,6 +105,7 @@ The slot is 58px high (`COLOR_THEME_META`, and the scope's `--costume-piece-heig
 
 ## 5. Constraints and traps
 
+- **ESP-42's two checks this session turns red** (added 2027-01-02): `themeCostume.test.ts` «keeps lucide's own pen» holds `orbita` at 2 / round / round — take it off that list when the costume brings its hand (stroke 1.8, square, miter), and update temi.md's «Egeo and Orbita declare the three at «off»»; K8's expected list of held costumes gains `orbita · light` and `orbita · dark`, beside any costume an earlier session added.
 - **The labels of this series never enter the code** (index rule 2).
 - **No literal colour under `components/costumes/`** (the scan of `__tests__/costumeParts.test.ts`): a tone the costume needs and no token gives is `--costume-accent`, declared in the scope blocks.
 - **Every figure stays Geist Mono**, a digit inside a heading included (`.costume-figure`, `components/ui/heading-text.tsx`); a piece prints its figures in `font-mono`, outside any heading.
@@ -122,7 +123,7 @@ The slot is 58px high (`COLOR_THEME_META`, and the scope's `--costume-piece-heig
 | U2 | `__tests__/costumeParts.test.ts` (its loops) | the module's `piece`, `empty`, `wait` agree with the registry; the wait has five steps within `WAIT_ART_BOX`; no file of `components/costumes/` holds a literal colour | set `waitArt: false` in the registry |
 | U3 | `__tests__/resourceBar.test.tsx` (extended) | the four cells in order; each label carries `tile-eyebrow` and no `text-muted-foreground`; a missing figure prints its reason | put `text-muted-foreground` back on the `dt` |
 | U4 | `__tests__/costumeOrbita.test.tsx` (new, `dom`) | the module renders: twelve emblems, each an `svg` child with no `oklch(` in its markup; the piece, given a payload built in the test (the shape of `makeOverview` in `__tests__/overviewSummary.test.ts`), — one asset, a total above zero, the four figures measured —, is a `dl` named «Quadro rapido» with four cells; the absence's art and the wait's five steps render | empty the module's `pages` (one emblem, not twelve) |
-| U5 | `__tests__/{chartPaletteDistinctness,mutedForegroundContrast,actionColorContrast,themeContrast,themeCostumeContrast,chartColorsContext}.test.ts` (their loops) | green on `orbita`, both faces: K1–K8 on the costume's ground, eyebrow ink, ornament, accent — K8's navigation case measures a costume for the first time here (the module draws its own page emblems and names `COSTUME_PAINT.accent` and `.primary`) | set the light `--costume-eyebrow-color` to `oklch(0.70 0.115 60)` (K1 under 4.5:1 on the card) |
+| U5 | `__tests__/{chartPaletteDistinctness,mutedForegroundContrast,actionColorContrast,themeContrast,themeCostumeContrast,chartColorsContext}.test.ts` (their loops) | green on `orbita`, both faces: K1–K8 on the costume's ground, eyebrow ink, ornament, accent — K8's navigation case measures `orbita` here (the module draws its own page emblems and names `COSTUME_PAINT.accent`; its expected list of held costumes, empty today, gains this one) | set the light `--costume-eyebrow-color` to `oklch(0.70 0.115 60)` (K1 under 4.5:1 on the card) |
 | U6 | `__tests__/costumeParts.test.ts` (its loop over `COSTUME_THEMES`) | the registry's flags equal the module's parts for `orbita`: `Boolean(parts.piece)` equals `meta.piece !== null`, `Boolean(parts.empty)` equals `meta.emptyArt`, `Boolean(parts.wait)` equals `meta.waitArt` | set `emptyArt: false` in the registry |
 | X1 | `e2e/theme.orbita.spec.ts`, `theme.orbita.mobile.spec.ts`, `theme.orbita.tablet.spec.ts` (extended) | at 1440, light and dark: the first tile's four corner marks and 0 radius; a tile eyebrow at 12px in Chakra Petch; the page label at 13px; the sidebar's eleven route links and, with the account menu open, its «Impostazioni» each hold one `svg` without the `lucide` class, and the twelve markups are pairwise distinct; the hero curve's end mark an `svg` of 16px; the `::before` of a ring WITHOUT `data-ring-ornament` displayed, its background not `none` (on an «off» ring the background still answers; a figure of seven characters is «off»: doc/guide/grafici.md § Per-page blind spots); a tooltip's `box-shadow` not `none`; an icon's computed `stroke-linecap` `square`; the piece in its slot, 58px, and `layoutShiftSince` 0 with the module's chunk held; at 390 and on both tablet viewports no piece, no horizontal overflow, the heading in its face | empty `pages` in the module (the planet everywhere) |
 | X2 | `e2e/theme.costume{,.mobile,.tablet,.analisi,.hof}.spec.ts`, `e2e/shell.boot*.spec.ts` (their loops over the registry; the row `orbita` of `EMBLEMS`, `e2e/themeCostume.ts`, says `'planet'` on every route today: it takes each route's own mark, and `expectEmblem` a way to tell one that is not a single path), `__tests__/costumeScopeOrbita.test.tsx` (its planet's measures and «draws the planet on %s» are rewritten on the twelve marks) | green with `orbita` among the costumes: the face, the scope, the portalled surfaces, the wait's drawing, the boot without a flash | delete this theme's line in `COSTUME_LOADERS` (`contexts/ColorThemeContext.tsx`): the loop's turn for it finds no emblem and no drawing |
@@ -163,6 +164,12 @@ No rules, no index, no migration, no environment variable.
 - `Draft Release Temp.md` — prepended: one line for the user on the theme as it looks now (its name, its world, its piece on the Panoramica).
 - CLAUDE.md — «Latest» replaced; the Themes line.
 - `doc/esperienza/README.md` § 6 — the row of 46 to `merged`.
+
+## 9 bis. The toasts (decision 176, added on 2027-01-02)
+
+This costume dresses the toasts too, on the mechanism ESP-44 builds: its tiles' frame and corner, its heading face on
+the title, the three severities still told apart by icon and colour. Show the owner the three toasts, light and dark,
+before the gates.
 
 ## 10. Declared out of scope
 

@@ -61,10 +61,10 @@ describe('package.json on Vercel', () => {
 
 describe('next.config.ts on Vercel', () => {
   /**
-   * Vercel restores `.next/cache` between deploys: on 2027-01-02 the production build took its stylesheet from the cache of
-   * the day before, rule for rule, beside new JavaScript. No run on this machine sees it. Seen red with the line removed.
+   * Turbopack's cache can hand a build an old stylesheet beside new JavaScript: twice on this machine in December 2026, and on
+   * 2027-01-02 in production, where Vercel restores `.next/cache` between deploys. Seen red with the cache back on.
    */
-  it('builds without a cache carried from one deploy to the next', () => {
+  it('builds without the Turbopack cache of a build before', () => {
     expect(nextConfig.experimental?.turbopackFileSystemCacheForBuild).toBe(false);
   });
 });
