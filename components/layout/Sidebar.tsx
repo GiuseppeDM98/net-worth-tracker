@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/sidebar';
 import { LogoutDialog } from '@/components/layout/LogoutDialog';
 import { ThemePicker } from '@/components/layout/ThemePicker';
+import { NavGlyph } from '@/components/layout/NavGlyph';
 import { Skeleton } from '@/components/ui/skeleton';
 import { TILE_EYEBROW_CLASS } from '@/components/ui/tile';
 import { SIDEBAR_AVATAR_CLASS } from '@/components/layout/shellStyles';
@@ -42,10 +43,11 @@ import {
   analysisNav,
   planningNav,
   assistantNavItem,
+  settingsNavItem,
   type NavItem,
 } from '@/lib/constants/navigation';
 import { COSTUME_BUTTON_RADIUS_CLASS } from '@/lib/constants/costumeButtonRadius';
-import { Settings, LogOut, ChevronsUpDown, PanelLeftClose, PanelLeftOpen, Check, Users } from 'lucide-react';
+import { LogOut, ChevronsUpDown, PanelLeftClose, PanelLeftOpen, Check, Users } from 'lucide-react';
 
 function NavItems({ items }: { items: NavItem[] }) {
   const pathname = usePathname();
@@ -76,7 +78,7 @@ function NavItems({ items }: { items: NavItem[] }) {
             >
               {/* aria-current="page" is on the <a> so screen readers announce the active route */}
               <SceneLink href={item.href} onClick={handleClick} aria-current={isActive ? 'page' : undefined}>
-                <item.icon />
+                <NavGlyph item={item} />
                 <span>{item.name}</span>
               </SceneLink>
             </SidebarMenuButton>
@@ -210,7 +212,8 @@ export function AppSidebar() {
                     {user ? (
                       <>
                         <span className={SIDEBAR_AVATAR_CLASS} aria-hidden="true">{initials}</span>
-                        <div className="grid flex-1 overflow-hidden text-left leading-tight">
+                        {/* In the icon rail the name is read, never drawn: the button keeps it, its 44px keep the avatar alone. */}
+                        <div className="grid flex-1 overflow-hidden text-left leading-tight group-data-[collapsible=icon]:sr-only">
                           <span className="truncate text-[13px] font-medium text-sidebar-foreground">{displayName}</span>
                           {/* When viewing a shared account, surface WHOSE data is active
                               instead of the viewer's own email — otherwise the account
@@ -232,13 +235,14 @@ export function AppSidebar() {
                       // way, so the name lands with no layout shift (`Skeleton` is `aria-hidden`).
                       <>
                         <Skeleton className={cn(COSTUME_BUTTON_RADIUS_CLASS, 'size-7 shrink-0')} />
-                        <div className="grid flex-1 gap-1.5 overflow-hidden">
+                        <div className="grid flex-1 gap-1.5 overflow-hidden group-data-[collapsible=icon]:hidden">
                           <Skeleton className="h-3 w-24" />
                           <Skeleton className="h-2.5 w-32" />
                         </div>
                       </>
                     )}
-                    <ChevronsUpDown className="ml-auto size-4 shrink-0 text-muted-foreground costume-shell-quiet" />
+                    {/* Not in the icon rail: its 44px hold the avatar alone. */}
+                    <ChevronsUpDown className="ml-auto size-4 shrink-0 text-muted-foreground costume-shell-quiet group-data-[collapsible=icon]:hidden" />
                   </SidebarMenuButton>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent side="top" align="end" className="w-56">
@@ -269,8 +273,8 @@ export function AppSidebar() {
                   )}
                   <DropdownMenuGroup>
                     <DropdownMenuItem asChild>
-                      <SceneLink href="/dashboard/settings" onClick={closeMobile}>
-                        <Settings className="size-4" />
+                      <SceneLink href={settingsNavItem.href} onClick={closeMobile}>
+                        <NavGlyph item={settingsNavItem} className="size-4" />
                         Impostazioni
                       </SceneLink>
                     </DropdownMenuItem>

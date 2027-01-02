@@ -11,12 +11,16 @@
  * Seen red (2026-11-22) with `var(--font-marcellus)` first in `@theme inline`'s `--font-sans` (a face `loaded`
  * with the default theme), with the band's height token at 0px and (2026-11-22) with a Marcellus face in `error`
  * on `/login` (the old «not loaded» check passed it; «every face unloaded» is red).
+ * On paper the links draw lucide's icons; seen red (2027-01-02) with the emblem's `print:hidden` dropped.
+ * The navigation's glyphs are the page emblems; seen red (2027-01-02) with `<item.icon />` back in `Sidebar.tsx`. The sidebar
+ * and the menu size their own `svg`, so a `className` lost by the emblem shows only on the pill and the drawer.
  * The wider contract's table (2026-12-31): with `--costume-eyebrow-size: 11px`, and with the buttons' fallback off by 2px.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { STORAGE_STATE } from '../playwright.config';
 import { computedOf, tokenColorIn } from './themeCostume';
-import { restoreColorTheme, settle, setAccountColorTheme, startWith, styleOf } from './themeEgeo';
+import { atRest } from './atRest';
+import { expectEmblemGlyphs, readNavGlyphs, restoreColorTheme, settle, setAccountColorTheme, startWith, styleOf } from './themeEgeo';
 
 const MODES = ['light', 'dark'] as const;
 const MARCELLUS = /^"?Marcellus/;
@@ -197,4 +201,33 @@ test.describe('Egeo, signed out: the palette alone', () => {
       });
     }
   }
+});
+
+test.describe('the navigation’s glyphs', () => {
+  test('the sidebar and the account menu draw the page emblems where lucide drew, at 16px', async ({ page }) => {
+    const read = async (theme: 'default' | 'egeo') => {
+      await setAccountColorTheme(theme);
+      await startWith(page, theme, 'light');
+      await page.goto('/dashboard');
+      await settle(page);
+      const links = page.locator('[data-sidebar="content"] a');
+      await expect(links.first().locator('svg:not(.lucide)')).toHaveCount(theme === 'egeo' ? 1 : 0);
+      const sidebar = await readNavGlyphs(links);
+      await page.locator('[data-sidebar="footer"] [aria-haspopup="menu"]').click();
+      const menu = page.locator('[data-slot="dropdown-menu-content"] a');
+      await expect(menu).toBeVisible();
+      await atRest(page);
+      return { sidebar, menu: await readNavGlyphs(menu) };
+    };
+    const standard = await read('default');
+    const egeo = await read('egeo');
+    expectEmblemGlyphs(egeo.sidebar, standard.sidebar, 11, 16);
+    expectEmblemGlyphs(egeo.menu, standard.menu, 1, 16);
+
+    // Paper: the sidebar's links draw lucide's icons again.
+    await page.keyboard.press('Escape');
+    await page.emulateMedia({ media: 'print' });
+    const printed = await readNavGlyphs(page.locator('[data-sidebar="content"] a'));
+    for (const item of printed) expect(item.glyphs, item.href).toEqual([{ lucide: true, box: [16, 16] }]);
+  });
 });

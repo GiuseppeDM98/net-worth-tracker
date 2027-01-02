@@ -898,6 +898,9 @@ html[data-vt="page"]::view-transition-image-pair(page-verdict) {
   --costume-tip-border: initial;
   --costume-tip-shadow: initial;
   --costume-piece-height: initial;
+  --costume-icon-stroke: 2;
+  --costume-icon-cap: round;
+  --costume-icon-join: round;
 }
 
 .dark[data-theme="egeo"] [data-costume-scope] {
@@ -1058,6 +1061,9 @@ html[data-vt="page"]::view-transition-image-pair(page-verdict) {
   --costume-tip-border: initial;
   --costume-tip-shadow: initial;
   --costume-piece-height: 59px;
+  --costume-icon-stroke: 2;
+  --costume-icon-cap: round;
+  --costume-icon-join: round;
 }
 
 .dark[data-theme="orbita"] [data-costume-scope] {
@@ -1262,6 +1268,13 @@ html[data-vt="page"]::view-transition-image-pair(page-verdict) {
 @keyframes costume-wait-3 { 0% { opacity: 0; } 33.33%, 100% { opacity: 1; } }
 @keyframes costume-wait-4 { 0% { opacity: 0; } 50%, 100% { opacity: 1; } }
 @keyframes costume-wait-5 { 0% { opacity: 0; } 66.67%, 100% { opacity: 1; } }
+/* The hand of the icons: a presentation attribute loses to any rule, so the costume's pen reaches every lucide
+   icon of the dashboard without a prop. `.icon-own-stroke` keeps an icon whose width is its meaning. */
+[data-costume] [data-costume-scope] .lucide:not(.icon-own-stroke) {
+  stroke-width: var(--costume-icon-stroke, 2);
+  stroke-linecap: var(--costume-icon-cap, round);
+  stroke-linejoin: var(--costume-icon-join, round);
+}
 /* Paper is the palette's: every scope property back to «off». */
 @media print {
   [data-costume] [data-costume-scope] {
@@ -1316,6 +1329,9 @@ html[data-vt="page"]::view-transition-image-pair(page-verdict) {
     --costume-tip-border: initial !important;
     --costume-tip-shadow: initial !important;
     --costume-piece-height: initial !important;
+    --costume-icon-stroke: initial !important;
+    --costume-icon-cap: initial !important;
+    --costume-icon-join: initial !important;
   }
 }
 /* ─── End of theme costume ── */

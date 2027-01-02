@@ -52,6 +52,7 @@
 
 ## 🐛 Bug Fixes
 
+- **Barra laterale chiusa e menu «Altro»** — Fixed the collapsed sidebar on a wide screen, whose icons sat off-centre and whose account box was cut, and the «Assistente AI» entry of the phone menu, which was indented.
 - **Rendimenti — a period with too little data** — Fixed the reason shown in English when a period holds fewer than two snapshots, as «YTD» does all January: it now reads «In questo periodo ci sono meno di due snapshot.». The last month under «Distanza dal massimo» is no longer cut.
 - **FIRE › What If — il riquadro del grafico** — Fixed the box of a year, cut on its right on a phone and over the next card on a wide screen: on a phone each target now has its own line, and amounts are in whole euros.
 - **Panoramica — «come a dicembre» su un mese vuoto** — Fixed the Cashflow tile, which said your income or spending was the same as last month's when last month had nothing recorded and this one did: it now says nothing there.
@@ -155,6 +156,7 @@
 
 ## 🔧 Improvements
 
+- **Tema Egeo — le icone del menu** — Improved the navigation in Egeo: each page now wears its own emblem in the sidebar, the phone bar, the menus and the tablet rail, and several emblems were redrawn to read at a small size.
 - **Analisi — il Flusso nei colori del tema** — Improved the flow chart of Analisi: it now takes the active theme's own colours, so a type of spending has the same colour in the ring, in the flow and on the phone. In dark mode the flows between the blocks, almost black until now, are visible, and every label stands out from what lies under it.
 - **Slow connections — the first page** — Improved the first opening of the pages on a slow connection: the app now waits for the page on screen to have its figures before it downloads the other pages, so they arrive about a second sooner. A page tapped before that may take a little longer to open.
 

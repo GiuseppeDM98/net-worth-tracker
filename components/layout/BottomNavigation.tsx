@@ -1,6 +1,7 @@
 'use client';
 
 import { SceneLink } from '@/components/layout/SceneLink';
+import { NavGlyph } from '@/components/layout/NavGlyph';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { MoreHorizontal, Plus } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -139,7 +140,7 @@ export function BottomNavigation() {
                         transition={pillTransition}
                       />
                     )}
-                    <item.icon className="relative z-10 h-5 w-5" aria-hidden="true" />
+                    <NavGlyph item={item} className="relative z-10 h-5 w-5" />
                     <span className="relative z-10 text-[11px] font-medium leading-none">{item.name}</span>
                   </SceneLink>
                 );

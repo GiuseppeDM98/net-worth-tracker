@@ -23,6 +23,13 @@
  *   - K6 (2026-11-23): `--warning-foreground` ≥ 4,5:1 on K3's surfaces and on `--warning`, the banner's fill.
  *   - K7 (2026-11-23): `--ai-accent` ≥ 4,5:1 on `--card` and on the generated sub-tile's fill over it
  *     (`--costume-page-generated-fill`: the card, or «off» — `--muted` at 40 % over the card).
+ *   - K8: a costume that shows a second tone in the navigation — page emblems of its own, and a module that names
+ *     `COSTUME_PAINT.accent` — draws `--costume-accent` at ≥ 3:1 on `--sidebar`, `--sidebar-accent`, `--popover`
+ *     and `--accent`; `--primary` likewise for one that names `COSTUME_PAINT.primary`. The glyph's tone is a token,
+ *     so it does not follow the link's states. The held costumes are computed from their modules: today none.
+ *
+ * Seen red on 2027-01-02: K8 with one path of Egeo's amphora painted `COSTUME_PAINT.accent` and Egeo's accent set to
+ * its `--sidebar-accent`.
  *
  * Seen red on 2026-11-22: K4 with Egeo light's `--sidebar` at `oklch(0.62 0.05 87)`; K5 with Orbita dark's
  * `--primary` set to its `--card`. On 2026-11-23: K6 with Egeo light's `--warning-foreground` at
@@ -31,8 +38,11 @@
  * Reads `app/globals.css` itself, over `COSTUME_THEMES`, so a theme that becomes a costume is measured from
  * the day it does. Own oklch → sRGB code, as the sibling gate tests.
  */
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { COSTUME_THEMES, type ColorTheme } from '@/lib/constants/colorTheme';
+import type { CostumeParts } from '@/lib/constants/themeCostume';
 import { ACTION_CHART_NUMBER } from '@/lib/utils/allocationUtils';
 import { DEFAULT_LIGHT_HEADER, themeBlockBody, themeBlockHeader } from './themeBlocks';
 
@@ -302,5 +312,43 @@ describe.each(CASES)('the costume of $label', ({ theme, mode }) => {
     const loss = resolveToken(theme, mode, '--destructive')[2];
     const gap = Math.min(Math.abs(compra - loss), 360 - Math.abs(compra - loss));
     expect(gap, `COMPRA ${compra}°, destructive ${loss}°`).toBeGreaterThanOrEqual(MIN_HUE_GAP);
+  });
+});
+
+/** The surfaces K8 measures: the sidebar's two and the account menu's two (the pill's active tint is not one: temi.md). */
+const NAV_SURFACES = ['--sidebar', '--sidebar-accent', '--popover', '--accent'];
+
+/** A token as a scope block writes it: its own `oklch()`, or the theme or scope token it points at. */
+function accentColour(theme: ColorTheme, mode: Mode): Oklch {
+  const value = scopeValue(theme, mode, '--costume-accent').trim();
+  const alias = /^var\((--[\w-]+)\)$/.exec(value);
+  if (!alias) return scopeColour(theme, mode, '--costume-accent');
+  // A `--costume-*` lives in the scope blocks alone, a theme token in the palette's.
+  return alias[1].startsWith('--costume-') ? scopeColour(theme, mode, alias[1]) : resolveToken(theme, mode, alias[1]);
+}
+
+describe('a second tone in the navigation', () => {
+  it('is drawn at 3:1 on the sidebar, its active row, the menu and the menu’s focused row', async () => {
+    const held: string[] = [];
+    for (const theme of COSTUME_THEMES) {
+      const parts = (await import(`../components/costumes/${theme}.tsx`)).default as CostumeParts;
+      if (Object.keys(parts.emblems.pages).length === 0) continue;
+      const drawings = readFileSync(resolve(__dirname, `../components/costumes/${theme}.tsx`), 'utf8');
+      for (const mode of ['light', 'dark'] as const) {
+        const tones: Array<[string, Oklch]> = [];
+        if (/COSTUME_PAINT\.accent\b/.test(drawings)) tones.push(['--costume-accent', accentColour(theme, mode)]);
+        // The boundary: `primaryForeground` is not `primary`.
+        if (/COSTUME_PAINT\.primary\b/.test(drawings)) tones.push(['--primary', resolveToken(theme, mode, '--primary')]);
+        if (tones.length > 0) held.push(`${theme} · ${mode}`);
+        for (const [name, ink] of tones) {
+          for (const surface of NAV_SURFACES) {
+            const ratio = contrast(ink, resolveToken(theme, mode, surface));
+            expect(ratio, `${theme} · ${mode}: ${name} on ${surface}: ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(MIN_NON_TEXT_CONTRAST);
+          }
+        }
+      }
+    }
+    // A costume that gains a second tone in the navigation adds itself here, so an empty list is never a broken search.
+    expect(held).toEqual([]);
   });
 });

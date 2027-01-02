@@ -41,6 +41,12 @@ describe('sidebar.tsx — shadcn override: sidebarMenuButtonVariants', () => {
     expect(sidebarSource).toContain('data-[active=true]:font-semibold');
   });
 
+  // Override (2027-01-02): group-data-[collapsible=icon]:gap-0. The label of a collapsed button shrinks to
+  // nothing and the gap did not: every icon sat 4px left of its 44px button.
+  it('drops the gap in the icon rail', () => {
+    expect(sidebarSource).toContain('group-data-[collapsible=icon]:gap-0');
+  });
+
   it('does not retain the shadcn default data-[active=true]:font-medium', () => {
     // Presence of font-medium on the active modifier means the override was lost.
     expect(sidebarSource).not.toContain('data-[active=true]:font-medium');

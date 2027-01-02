@@ -183,6 +183,12 @@ No rules, no index, no migration, no environment variable.
 - CLAUDE.md — «Latest» replaced; the Themes line: «sixteen theme blocks» → «eighteen», Vetta named among the costumes.
 - `doc/esperienza/README.md` § 6 — the row of 48 to `merged`.
 
+## 9 bis. The toasts (decision 176, added on 2027-01-02)
+
+This costume dresses the toasts too, on the mechanism ESP-44 builds: its tiles' frame and corner, its heading face on
+the title, the three severities still told apart by icon and colour. Show the owner the three toasts, light and dark,
+before the gates.
+
 ## 10. Declared out of scope
 
 - Vetta's drawn interface icons (ESP-49): until then every icon is lucide's in Vetta's hand.

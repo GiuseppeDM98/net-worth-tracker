@@ -27,6 +27,9 @@
  * that day with the gate stripped from the grid's rule (the default theme took the probe's grid), with the curves' rule
  * dropped, with the ring's attribute never written and with the mask's outer stop at 100 % (the ornament in the gaps between the arcs).
  *
+ * The hand of the icons: at «off» the rule's values are lucide's own attributes, so the test gives the scope a
+ * pen of its own with a style tag. Seen red with the class renamed in the CSS rule.
+ *
  * The drawing in a wait (2027-01-01): skipped while no costume declares one. Seen that day on Orbita with five squares as
  * art, green, and red with the motion query taken off the four animations.
  */
@@ -660,5 +663,37 @@ test.describe('signed out: no scope on / and /login', () => {
         expect(await page.locator('[data-costume-scope]').count()).toBe(0);
       });
     }
+  }
+});
+
+// ─── The hand of the icons ───────────────────────────────────────────────────────────────────
+
+const PEN = '[data-costume-scope] { --costume-icon-stroke: 1.5 !important; --costume-icon-cap: butt !important; --costume-icon-join: miter !important; }';
+const HAND = ['stroke-width', 'stroke-linecap', 'stroke-linejoin'] as const;
+
+test.describe('the hand of the icons', () => {
+  for (const theme of ['default', ...COSTUMES] as const) {
+    test(`/dashboard · ${theme}: the costume’s pen reaches a tile’s icon, and not one that keeps its stroke`, async ({ page }) => {
+      await setAccountColorTheme(theme);
+      await startWith(page, theme, 'light');
+      await page.goto('/dashboard');
+      await settle(page);
+      await page.addStyleTag({ content: PEN });
+      // A second icon beside the first, as a component that sets its own width would write it.
+      await page.locator('#page-main [data-tile] svg.lucide').first().evaluate((icon) => {
+        const own = icon.cloneNode(true) as SVGElement;
+        own.classList.add('icon-own-stroke', 'probe-own-stroke');
+        own.setAttribute('stroke-width', '3');
+        icon.after(own);
+      });
+
+      const reached = await styleOf(page, '#page-main [data-tile] svg.lucide:not(.probe-own-stroke)', HAND);
+      expect(reached).toEqual(
+        theme === 'default'
+          ? { 'stroke-width': '2px', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }
+          : { 'stroke-width': '1.5px', 'stroke-linecap': 'butt', 'stroke-linejoin': 'miter' },
+      );
+      expect((await styleOf(page, '#page-main svg.probe-own-stroke', HAND))?.['stroke-width']).toBe('3px');
+    });
   }
 });

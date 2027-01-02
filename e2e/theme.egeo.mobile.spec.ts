@@ -4,10 +4,13 @@
  * beside the phone's title and the verdict in Marcellus at 24px (the page-verdict's own size below 1440).
  * The account's `colorTheme` is written for the run and put back (`e2e/themeEgeo.ts`).
  *
+ * On paper the pill draws lucide's icons; seen red (2027-01-02) with the emblem's `print:hidden` dropped.
+ * The pill and the drawer draw the page emblems; seen red (2027-01-02) with no `className` passed to the emblem's `svg`.
  * Seen red (2026-11-22) with `--costume-header-band-height: 0px`.
  */
 import { expect, test } from '@playwright/test';
-import { restoreColorTheme, settle, setAccountColorTheme, startWith, styleOf } from './themeEgeo';
+import { expectEmblemGlyphs, readNavGlyphs, restoreColorTheme, settle, setAccountColorTheme, startWith, styleOf } from './themeEgeo';
+import { readPhoneShell } from './themeEgeoShell';
 
 const MODES = ['light', 'dark'] as const;
 const MARCELLUS = /^"?Marcellus/;
@@ -53,3 +56,18 @@ for (const mode of MODES) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
 }
+
+test('the pill, the drawer and its account menu draw the page emblems where lucide drew', async ({ page }) => {
+  const standard = await readPhoneShell(page, 'default');
+  const egeo = await readPhoneShell(page, 'egeo');
+  expectEmblemGlyphs(egeo.bar, standard.bar, 3, 20);
+  expectEmblemGlyphs(egeo.routes, standard.routes, 8, 20);
+  expectEmblemGlyphs(egeo.menu, standard.menu, 1, 16);
+
+  // Paper, upright: the pill is what a sheet carries, and it draws lucide's icons again.
+  await page.keyboard.press('Escape');
+  await page.goto('/dashboard');
+  await settle(page);
+  await page.emulateMedia({ media: 'print' });
+  for (const item of await readNavGlyphs(page.locator('nav[data-nav="pill"] a'))) expect(item.glyphs, item.href).toEqual([{ lucide: true, box: [20, 20] }]);
+});
