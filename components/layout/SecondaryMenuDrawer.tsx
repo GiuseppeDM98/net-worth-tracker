@@ -15,14 +15,15 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { LogoutDialog } from '@/components/layout/LogoutDialog';
 import { ThemePicker } from '@/components/layout/ThemePicker';
-import { Settings, LogOut, MoreVertical, Users, Check } from 'lucide-react';
+import { NavGlyph } from '@/components/layout/NavGlyph';
+import { LogOut, MoreVertical, Users, Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { drawerContainer, drawerItem } from '@/lib/utils/motionVariants';
 import { useLogout } from '@/lib/hooks/useLogout';
 import { useAuth } from '@/contexts/AuthContext';
 import { useActiveAccount } from '@/contexts/ActiveAccountContext';
 import { getAccountLabel, getDisplayInfo } from '@/lib/utils/userDisplayUtils';
-import { analysisNav, planningNav, assistantNavItem } from '@/lib/constants/navigation';
+import { analysisNav, planningNav, assistantNavItem, settingsNavItem } from '@/lib/constants/navigation';
 import { SIDEBAR_AVATAR_CLASS } from '@/components/layout/shellStyles';
 import { Skeleton } from '@/components/ui/skeleton';
 import { TILE_EYEBROW_CLASS } from '@/components/ui/tile';
@@ -196,7 +197,7 @@ export function SecondaryMenuDrawer({ open, onOpenChange }: SecondaryMenuDrawerP
                           onClick={() => onOpenChange(false)}
                           className={navItemCn(isActive(nav.href))}
                         >
-                          <nav.icon className="size-5 shrink-0" />
+                          <NavGlyph item={nav} className="size-5 shrink-0" />
                           {nav.name}
                         </SceneLink>
                       </motion.li>
@@ -218,7 +219,7 @@ export function SecondaryMenuDrawer({ open, onOpenChange }: SecondaryMenuDrawerP
                           onClick={() => onOpenChange(false)}
                           className={navItemCn(isActive(nav.href))}
                         >
-                          <nav.icon className="size-5 shrink-0" />
+                          <NavGlyph item={nav} className="size-5 shrink-0" />
                           {nav.name}
                         </SceneLink>
                       </motion.li>
@@ -228,7 +229,7 @@ export function SecondaryMenuDrawer({ open, onOpenChange }: SecondaryMenuDrawerP
 
                 {/* Assistente AI — a route like the others, after a hairline */}
                 {process.env.NEXT_PUBLIC_ASSISTANT_AI_ENABLED !== 'false' && (
-                  <ul className="m-0 list-none border-t border-sidebar-border p-0 pt-1 mx-1 mt-1">
+                  <ul className="m-0 list-none border-t border-sidebar-border p-0 pt-1 mt-1">
                     <motion.li variants={drawerItem}>
                       <SceneLink
                         href={assistantNavItem.href}
@@ -236,7 +237,7 @@ export function SecondaryMenuDrawer({ open, onOpenChange }: SecondaryMenuDrawerP
                         onClick={() => onOpenChange(false)}
                         className={navItemCn(isActive(assistantNavItem.href))}
                       >
-                        <assistantNavItem.icon className="size-5 shrink-0" />
+                        <NavGlyph item={assistantNavItem} className="size-5 shrink-0" />
                         {assistantNavItem.name}
                       </SceneLink>
                     </motion.li>
@@ -313,8 +314,8 @@ export function SecondaryMenuDrawer({ open, onOpenChange }: SecondaryMenuDrawerP
                       )}
                       <DropdownMenuGroup>
                         <DropdownMenuItem asChild>
-                          <SceneLink href="/dashboard/settings" onClick={() => onOpenChange(false)}>
-                            <Settings className="size-4" />
+                          <SceneLink href={settingsNavItem.href} onClick={() => onOpenChange(false)}>
+                            <NavGlyph item={settingsNavItem} className="size-4" />
                             Impostazioni
                           </SceneLink>
                         </DropdownMenuItem>

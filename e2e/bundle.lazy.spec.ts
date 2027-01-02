@@ -34,7 +34,7 @@
  * rendimenti.md and cashflow-analisi.md say how).
  */
 import { test, expect } from '@playwright/test';
-import { ASSET_DIALOG_SIGNATURE, ASSISTANT_MODALS_SIGNATURE, PDF_EXPORT_DIALOG_SIGNATURE, SNAPSHOT_SEARCH_DIALOG_SIGNATURE, DIVIDENDS_TAB_SIGNATURE, EVOLUZIONE_PLOT_SIGNATURE, EXPENSE_DIALOG_SIGNATURE, FLUSSO_TILE_SIGNATURE, LINK_SERIES_DIALOG_SIGNATURE, MONTE_CARLO_TAB_SIGNATURE, SERIES_DELETE_DIALOG_SIGNATURE, PDF_ENGINE_SIGNATURE, SANKEY_SIGNATURE, SETTINGS_GENERALE_TAB_SIGNATURE, SETTINGS_SPESE_TAB_SIGNATURE, TRANSACTION_DIALOG_SIGNATURE, UNDERWATER_CHART_SIGNATURE, holdChunks, layoutShiftSince, probeChunks, recordLayoutShifts } from './chunkProbe';
+import { ASSET_DIALOG_SIGNATURE, ASSISTANT_MODALS_SIGNATURE, PDF_EXPORT_DIALOG_SIGNATURE, SNAPSHOT_SEARCH_DIALOG_SIGNATURE, DIVIDENDS_TAB_SIGNATURE, EVOLUZIONE_PLOT_SIGNATURE, EXPENSE_DIALOG_SIGNATURE, FLUSSO_TILE_SIGNATURE, LINK_SERIES_DIALOG_SIGNATURE, MONTE_CARLO_TAB_SIGNATURE, SERIES_DELETE_DIALOG_SIGNATURE, PDF_ENGINE_SIGNATURE, SANKEY_SIGNATURE, SETTINGS_GENERALE_TAB_SIGNATURE, SETTINGS_SPESE_TAB_SIGNATURE, TRANSACTION_DIALOG_SIGNATURE, UNDERWATER_CHART_SIGNATURE, holdChunks, layoutShiftSince, probeChunks, readChunk, recordLayoutShifts } from './chunkProbe';
 import { afterIdle, atRest } from './atRest';
 import { pointAdminAtEmulator } from './emulator';
 import { LIBRARY_SIGNATURES } from '../lib/utils/perfBudget';
@@ -459,8 +459,9 @@ test('Cashflow asks for a tab\'s code again at the next press when its download 
   let refused = 0;
   const chunks = probeChunks(page, DIVIDENDS_TAB_SIGNATURE);
   await page.route(/\/_next\/static\/chunks\/.+\.js(\?|$)/, async (route) => {
-    const response = await route.fetch({ maxRetries: 2 });
-    const body = await response.text();
+    const chunk = await readChunk(route);
+    if (!chunk) return;
+    const { response, body } = chunk;
     if (failing && body.includes(DIVIDENDS_TAB_SIGNATURE)) {
       refused++;
       await route.abort();
@@ -487,8 +488,9 @@ test('Storico says a chart did not download, and one press draws every chart', a
   let failing = true;
   let refused = 0;
   await page.route(/\/_next\/static\/chunks\/.+\.js(\?|$)/, async (route) => {
-    const response = await route.fetch({ maxRetries: 2 });
-    const body = await response.text();
+    const chunk = await readChunk(route);
+    if (!chunk) return;
+    const { response, body } = chunk;
     if (failing && body.includes(EVOLUZIONE_PLOT_SIGNATURE)) {
       refused++;
       await route.abort();
@@ -522,8 +524,9 @@ test('FIRE says a whole tab did not download, and «Riprova» opens it', async (
   test.setTimeout(150_000);
   let failing = true;
   await page.route(/\/_next\/static\/chunks\/.+\.js(\?|$)/, async (route) => {
-    const response = await route.fetch({ maxRetries: 2 });
-    const body = await response.text();
+    const chunk = await readChunk(route);
+    if (!chunk) return;
+    const { response, body } = chunk;
     if (failing && body.includes(MONTE_CARLO_TAB_SIGNATURE)) await route.abort();
     else await route.fulfill({ response, body });
   });
@@ -726,8 +729,9 @@ test('Cashflow asks for a dialog\'s code again when its download failed', async 
   let failing = true;
   let refused = 0;
   await page.route(/\/_next\/static\/chunks\/.+\.js(\?|$)/, async (route) => {
-    const response = await route.fetch({ maxRetries: 2 });
-    const body = await response.text();
+    const chunk = await readChunk(route);
+    if (!chunk) return;
+    const { response, body } = chunk;
     if (failing && body.includes(EXPENSE_DIALOG_SIGNATURE)) {
       refused++;
       await route.abort();
@@ -816,8 +820,9 @@ for (const [opener, heading] of [
       let failing = true;
       let refused = 0;
       await page.route(/\/_next\/static\/chunks\/.+\.js(\?|$)/, async (route) => {
-        const response = await route.fetch({ maxRetries: 2 });
-        const body = await response.text();
+        const chunk = await readChunk(route);
+        if (!chunk) return;
+        const { response, body } = chunk;
         if (failing && body.includes(EXPENSE_DIALOG_SIGNATURE)) {
           refused++;
           await route.abort();

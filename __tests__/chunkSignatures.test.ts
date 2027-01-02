@@ -10,7 +10,7 @@
 import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { CHUNK_SIGNATURES } from '../e2e/chunkProbe';
+import { CHUNK_SIGNATURES, readChunk } from '../e2e/chunkProbe';
 
 const SOURCE_ROOTS = ['app', 'components', 'lib'];
 
@@ -32,4 +32,26 @@ describe('chunk signatures', () => {
       expect(carriers).toEqual(module.startsWith('node_modules/') ? [] : [module]);
     });
   }
+});
+
+describe('a chunk read on its way through a route', () => {
+  const route = (failure: string) => {
+    let continued = 0;
+    const fake = {
+      fetch: async () => ({ text: async () => Promise.reject(new Error(failure)) }),
+      continue: async () => void continued++,
+    };
+    return { route: fake as never, continued: () => continued };
+  };
+
+  // Seen red (2027-01-02) with the `catch` rethrowing everything: a test that ends with a chunk in flight was one «flaky».
+  it('is let go when the test ended while it was on its way', async () => {
+    const disposed = route('apiResponse.text: Response has been disposed');
+    await expect(readChunk(disposed.route)).resolves.toBeNull();
+    expect(disposed.continued()).toBe(1);
+  });
+
+  it('fails the test for any other reason', async () => {
+    await expect(readChunk(route('read ECONNRESET').route)).rejects.toThrow('ECONNRESET');
+  });
 });

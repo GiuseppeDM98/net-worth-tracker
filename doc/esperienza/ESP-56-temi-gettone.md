@@ -139,6 +139,7 @@ component (in the module) only draws its model. The slot is 87px high (`COLOR_TH
 
 ## 5. Constraints and traps
 
+- **K8, the second tone in the navigation** (ESP-42, added 2027-01-02): it measures the tone on `--sidebar`, `--sidebar-accent`, `--popover` and `--accent` (the account menu's focused row). In light `--costume-accent` is `var(--accent)`: 1:1 on `--accent`. Asked to the owner in this session, before the colours are written.
 - **The labels of this series never enter the code** (index rule 2).
 - **«quest'anno» in the attachment's selector is the clock's word**: on a copy of last year's figures it is wrong. The piece takes the page's `words` (C41), as Tramonto's does.
 - **A four-digit amount has no thousands dot**: `Intl`'s it-IT groups from five digits («1780 €», «25.720 €»). The comp writes «1.780 €»; the app's formatters, which the piece calls, do not.
@@ -205,6 +206,12 @@ No rules, no index, no migration, no environment variable. The stored id `retro-
 - `Draft Release Temp.md` — prepended: one line for the user on the theme as it looks now (its name, its world, its piece on the Panoramica).
 - CLAUDE.md — «Latest» replaced; the Themes line.
 - `doc/esperienza/README.md` § 6 — the row of 56 to `merged`.
+
+## 9 bis. The toasts (decision 176, added on 2027-01-02)
+
+This costume dresses the toasts too, on the mechanism ESP-44 builds: its tiles' frame and corner, its heading face on
+the title, the three severities still told apart by icon and colour. Show the owner the three toasts, light and dark,
+before the gates.
 
 ## 10. Declared out of scope
 

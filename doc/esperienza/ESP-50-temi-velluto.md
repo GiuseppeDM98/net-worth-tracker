@@ -128,6 +128,7 @@ component (in the module) only draws its model. The slot is 92px high (`COLOR_TH
 
 ## 5. Constraints and traps
 
+- **K8, the second tone in the navigation** (ESP-42, added 2027-01-02): it measures the tone on `--sidebar`, `--sidebar-accent`, `--popover` and `--accent` (the account menu's focused row). In dark the accent reads about 1,8:1 on `--accent`, and the table above moves `--sidebar-accent` only. Asked to the owner in this session, before the colours are written.
 - **The labels of this series never enter the code** (index rule 2).
 - **No literal colour under `components/costumes/`** (the scan of `__tests__/costumeParts.test.ts`): a tone the costume needs and no token gives is `--costume-accent`, declared in the scope blocks.
 - **Every figure stays Geist Mono**, a digit inside a heading included (`.costume-figure`, `components/ui/heading-text.tsx`); a piece prints its figures in `font-mono`, outside any heading.
@@ -192,6 +193,12 @@ No rules, no index, no migration, no environment variable. The stored id `elegan
 - CLAUDE.md — «Latest» replaced; the Themes line: Velluto named among the costumes.
 - `e2e/themeNeutral.ts`, `e2e/theme.neutral.spec.ts` — their header comments count the palette themes from the registry («every palette theme × two modes»), no number written.
 - `doc/esperienza/README.md` § 6 — the row of 50 to `merged`.
+
+## 9 bis. The toasts (decision 176, added on 2027-01-02)
+
+This costume dresses the toasts too, on the mechanism ESP-44 builds: its tiles' frame and corner, its heading face on
+the title, the three severities still told apart by icon and colour. Show the owner the three toasts, light and dark,
+before the gates.
 
 ## 10. Declared out of scope
 

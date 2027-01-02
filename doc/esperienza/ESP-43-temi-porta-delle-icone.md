@@ -457,6 +457,7 @@ commit stops the session before the codemod: the base is not green (index § 5).
 
 ## 5. Constraints and traps
 
+- **Paper keeps lucide** (added 2027-01-02): `NavGlyph` prints `item.icon` beside the emblem (`hidden print:block`), and once `navigation.ts` imports the door that icon is a drawn one in a costume with a set. Every icon of the door must be lucide's on paper (`theme.egeo{,.mobile}` read it); and ESP-42's two scans of `themeCostume.test.ts` (the `strokeWidth` prop and the inline stroke) are both re-pointed, each still finding `MilestoneTile`'s check.
 - **The labels of this series never enter the code** (index rule 2).
 - **`"sideEffects": false` is a promise.** A module of `components/icons/` does nothing at import but define its
   export; a side effect added there later is dropped silently by the bundler. U2 holds the folder's shape.

@@ -122,6 +122,22 @@ export function probeChunks(page: Page, signature: string): ChunkProbe {
 }
 
 /**
+ * A chunk passing through a route, with its body; `null` when the test ended, or the page moved on, while it was on
+ * its way (reproduced 10 times out of 12 on 2026-12-27): nobody is waiting for it, so it is let go. Any other failure
+ * is thrown. Every handler that reads a chunk's body reads it here.
+ */
+export async function readChunk(route: Route): Promise<{ response: APIResponse; body: string } | null> {
+  try {
+    const response = await route.fetch({ maxRetries: 2 });
+    return { response, body: await response.text() };
+  } catch (error) {
+    if (!/disposed|Test ended|has been closed/.test(String(error))) throw error;
+    await route.continue().catch(() => {});
+    return null;
+  }
+}
+
+/**
  * Hold back every chunk whose body carries the signature until `release()` is called — so the
  * placeholder that stands in for it stays on screen until the test has measured it. A fixed delay
  * is not enough: a chunk requested early (the Sankey's, from FlussoTile's module evaluation) can
@@ -134,18 +150,10 @@ export async function holdChunks(page: Page, signature: string | readonly string
     release = resolve;
   });
   await page.route(CHUNK_URL, async (route) => {
-    let response: APIResponse;
-    let body: string;
-    try {
-      response = await route.fetch({ maxRetries: 2 });
-      body = await response.text();
-    } catch (error) {
-      // The test ended, or the page moved on, with this chunk passing through (reproduced 10 times out of 12 on
-      // 2026-12-27): nobody is waiting for it. On a page still open it goes on unheld, and `held()` stays at 0.
-      if (!/disposed|Test ended|has been closed/.test(String(error))) throw error;
-      await route.continue().catch(() => {});
-      return;
-    }
+    const chunk = await readChunk(route);
+    // A chunk nobody waits for any more goes on unheld, and `held()` stays at 0.
+    if (!chunk) return;
+    const { response, body } = chunk;
     if ([signature].flat().some((text) => body.includes(text))) {
       held++;
       await released;

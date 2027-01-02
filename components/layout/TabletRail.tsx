@@ -1,7 +1,8 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
-import { Menu, Settings } from 'lucide-react';
+import { Menu } from 'lucide-react';
+import { NavGlyph } from '@/components/layout/NavGlyph';
 import { SceneLink } from '@/components/layout/SceneLink';
 import { useSidebar } from '@/components/ui/sidebar';
 import { cn } from '@/lib/utils';
@@ -11,6 +12,7 @@ import {
   analysisNav,
   planningNav,
   assistantNavItem,
+  settingsNavItem,
   type NavItem,
 } from '@/lib/constants/navigation';
 
@@ -31,8 +33,8 @@ function RailLinks({ items, pathname }: { items: NavItem[]; pathname: string }) 
               aria-current={active ? 'page' : undefined}
               className={cn(RAIL_TARGET_CLASS, active && 'bg-sidebar-accent text-sidebar-foreground')}
             >
-              {/* lucide marks its icons `aria-hidden`: the link's name is its `aria-label`. */}
-              <item.icon />
+              {/* The glyph is decorative (`aria-hidden`): the link's name is its `aria-label`. */}
+              <NavGlyph item={item} />
             </SceneLink>
           </li>
         );
@@ -76,7 +78,7 @@ export function TabletRail() {
         {showAssistant && <RailLinks items={[assistantNavItem]} pathname={pathname} />}
       </ul>
       <ul className="mt-auto flex flex-col items-center gap-1">
-        <RailLinks items={[{ name: 'Impostazioni', href: '/dashboard/settings', icon: Settings }]} pathname={pathname} />
+        <RailLinks items={[settingsNavItem]} pathname={pathname} />
         <li>
           <button type="button" onClick={toggleSidebar} aria-label="Account e preferenze" className={RAIL_TARGET_CLASS}>
             <Menu aria-hidden="true" />

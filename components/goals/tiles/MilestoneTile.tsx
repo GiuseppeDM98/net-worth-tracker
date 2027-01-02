@@ -45,7 +45,7 @@ export function MilestoneTile({ reading, aside, rows, footer, collapse, asideWhe
                 {!last && <span className="absolute bottom-0 left-[6px] top-[18px] w-px bg-border" aria-hidden="true" />}
                 {entry.kind === 'reached' ? (
                   <span className="relative z-[1] mt-[3px] inline-flex h-[13px] w-[13px] shrink-0 items-center justify-center rounded-full bg-positive/15" aria-hidden="true">
-                    <Check className="h-2.5 w-2.5 text-positive" strokeWidth={3} />
+                    <Check className="icon-own-stroke h-2.5 w-2.5 text-positive" strokeWidth={3} />
                   </span>
                 ) : (
                   <span

@@ -75,6 +75,9 @@ export const COSTUME_SCOPE_PROPERTIES = [
   '--costume-tip-border',
   '--costume-tip-shadow',
   '--costume-piece-height',
+  '--costume-icon-stroke',
+  '--costume-icon-cap',
+  '--costume-icon-join',
 ] as const;
 
 // The control properties, the generated fill, the tooltips' three (`components/ui/charts/chartTip.ts`) and the piece's height are read ONLY through a `var()` whose fallback is today's value: «off» is `initial`,
