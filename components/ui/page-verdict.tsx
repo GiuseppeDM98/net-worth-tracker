@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils';
 import { splitVerdict, type PageVerdictModel, type VerdictTone } from '@/lib/utils/narrative';
 import { sectionPanelId } from '@/lib/utils/mobileSections';
 import { NarrativeSegments, NarrativeText } from '@/components/ui/narrative-text';
-import { VerdictSkeletonHeadline, VerdictSkeletonLines } from '@/components/ui/tile-grid-skeleton';
+import { VerdictSkeletonHeadline, VerdictSkeletonLines } from '@/components/ui/verdict-skeleton';
 import type { TileCollapse } from '@/components/ui/tile';
 import { HeadingText } from '@/components/ui/heading-text';
 

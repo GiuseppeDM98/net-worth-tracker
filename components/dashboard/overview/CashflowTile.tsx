@@ -47,7 +47,18 @@ function deltaClass(delta: number, positiveGood: boolean): string {
   return (delta > 0) === positiveGood ? 'text-positive' : 'text-destructive';
 }
 
-function DeltaLine({ delta, positiveGood, month }: { delta: number; positiveGood: boolean; month: number }) {
+interface DeltaLineProps {
+  /** The percentage change, 0 also when the previous month had nothing to measure it against. */
+  delta: number;
+  amount: number;
+  previousAmount: number;
+  positiveGood: boolean;
+  month: number;
+}
+
+/** The change on the previous month; nothing when that month, at zero or below, measures no change: «come a dicembre» would be false. */
+function DeltaLine({ delta, amount, previousAmount, positiveGood, month }: DeltaLineProps) {
+  if (previousAmount <= 0 && amount !== previousAmount) return null;
   const previousMonth = MONTH_NAMES[(month + 10) % 12].toLowerCase();
   if (delta === 0) return <p className="text-[11px] text-muted-foreground">come {atPreviousMonth(month)}</p>;
   return (
@@ -104,7 +115,7 @@ export function CashflowTile({
             {formatEuroMinus(income)}
           </p>
           <ScheduledCaption caption={describeScheduledCaption(incomeScheduled, daysInMonth)} />
-          <DeltaLine delta={expenseStats.delta.income} positiveGood={true} month={month} />
+          <DeltaLine delta={expenseStats.delta.income} amount={income} previousAmount={expenseStats.previousMonth.income} positiveGood={true} month={month} />
         </div>
         <div className="flex min-w-0 flex-col gap-1.5">
           <p className={TILE_SUB_EYEBROW_CLASS}>Spese</p>
@@ -112,7 +123,7 @@ export function CashflowTile({
             {cachedFormatCurrencyEUR(expenses, true)}
           </p>
           <ScheduledCaption caption={describeScheduledCaption(expensesScheduled, daysInMonth)} />
-          <DeltaLine delta={expenseStats.delta.expenses} positiveGood={false} month={month} />
+          <DeltaLine delta={expenseStats.delta.expenses} amount={expenses} previousAmount={previousExpenses} positiveGood={false} month={month} />
         </div>
         <div className="flex min-w-0 flex-col gap-1.5">
           <p className={TILE_SUB_EYEBROW_CLASS}>Risparmio</p>

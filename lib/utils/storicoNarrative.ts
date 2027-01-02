@@ -706,7 +706,8 @@ export function describeEmptySelection(month: PeriodMonth): Narrative {
 export interface YearlyVariationRow {
   year: string;
   variation: number;
-  variationPercentage: number;
+  /** `null` from a snapshot at or below zero: no percentage to print. */
+  variationPercentage: number | null;
   /** The snapshot the year is measured FROM; absent means «December of the previous year». */
   baseline?: PeriodMonth;
 }
@@ -720,7 +721,7 @@ export function describeYearlyVariation(rows: YearlyVariationRow[], currentYear:
   if (closed.length > 0) {
     const best = closed.reduce((a, b) => (b.variation > a.variation ? b : a));
     if (best.variation > 0) {
-      parts.push([prose(`Il ${best.year} è stato l'anno migliore (`), signedCurrency(best.variation), prose(', '), signedPercent(best.variationPercentage, 1), prose(')')]);
+      parts.push([prose(`Il ${best.year} è stato l'anno migliore (`), signedCurrency(best.variation), ...(best.variationPercentage === null ? [] : [prose(', '), signedPercent(best.variationPercentage, 1)]), prose(')')]);
     } else {
       const worst = closed.reduce((a, b) => (b.variation < a.variation ? b : a));
       parts.push([prose(`Nessun anno chiuso in crescita; il peggiore è stato il ${worst.year} (`), signedCurrency(worst.variation), prose(')')]);

@@ -10,7 +10,12 @@
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+// The empty state reads the active costume, and with it the signed-in user.
+vi.mock('@/lib/firebase/config', () => ({ auth: { currentUser: null }, db: {} }));
+vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: null }) }));
+
 import { EMPTY_OWNER_LINK_CLASS } from '@/components/ui/empty-state';
 
 const read = (file: string) => readFileSync(resolve(__dirname, '..', file), 'utf8');

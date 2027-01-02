@@ -9,7 +9,7 @@ vi.mock('@/lib/services/assetAllocationService', () => ({
   calculateCurrentAllocation: vi.fn(),
 }))
 
-import { prepareMonthlyLaborMetricsData, prepareAssetClassHistoryData } from '@/lib/services/chartService'
+import { prepareMonthlyLaborMetricsData, prepareAssetClassHistoryData, prepareYoYVariationData } from '@/lib/services/chartService'
 import { Asset, MonthlySnapshot } from '@/types/assets'
 import { Expense } from '@/types/expenses'
 
@@ -31,6 +31,13 @@ function makeExpense(year: number, month: number, day: number, type: 'income' | 
     updatedAt: new Date(),
   } as Expense
 }
+
+describe('prepareYoYVariationData', () => {
+  it.each([[1000, 50], [0, null], [-1000, null]])('should measure a year from a December of %i € at %s%%', (december, percentage) => {
+    const [, year] = prepareYoYVariationData([makeSnapshot(2024, 12, december), makeSnapshot(2025, 12, 1500)])
+    expect(year).toMatchObject({ variation: 1500 - december, variationPercentage: percentage })
+  })
+})
 
 describe('prepareMonthlyLaborMetricsData', () => {
   it('includes net worth growth and uses previous December as January baseline', () => {

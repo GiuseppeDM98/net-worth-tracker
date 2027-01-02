@@ -22,6 +22,7 @@ import {
 } from '@/lib/utils/overviewNarrative';
 import { VERDICT_REST_SECTION } from '@/lib/utils/mobileSections';
 import { cachedFormatCurrencyEUR, formatPercentageIt, withTypographicMinus } from '@/lib/utils/formatters';
+import { describeMissingYearPct } from '@/lib/utils/costumePiece';
 import { describeOwnershipAnswer } from '@/lib/utils/patrimonioNarrative';
 import { isIncomeBelowZero, meaningfulSavingsRate, readSavings } from '@/lib/utils/savingsRate';
 import { resolvePrimiPassi } from '@/lib/utils/primiPassi';
@@ -129,12 +130,12 @@ export function selectOverviewStrip(overview: DashboardOverviewPayload, words: O
     },
     {
       label: asLabel(words.inYear),
-      value: yearly ? yearly.percentage : null,
+      value: yearly?.percentage ?? null,
       format: 'signed-percent',
       decimals: 2,
       opens: OVERVIEW_PATRIMONIO_ID,
       lifts: { section: OVERVIEW_PATRIMONIO_ID, block: 'yearly' },
-      ...(yearly ? {} : { reason: "nessuno snapshot da cui contare l'anno" }),
+      ...(typeof yearly?.percentage === 'number' ? {} : { reason: describeMissingYearPct(yearly, overview.metrics.totalValue) }),
     },
     {
       label: 'Messo da parte finora',
@@ -143,38 +144,6 @@ export function selectOverviewStrip(overview: DashboardOverviewPayload, words: O
     },
   ];
   return figures.every((figure) => figure.value === null) ? [] : figures;
-}
-
-/** A cell of the resource bar: a strip figure that opens nothing. */
-export type ResourceFigure = Omit<StripFigure, 'opens' | 'lifts'>;
-
-/**
- * The four figures a costume theme with a resource bar prints under the Panoramica's header at
- * ≥ 1440 (DESIGN.md → The Costume Rule). Each repeats a tile's figure with the tile's rounding
- * (The Lifted-Figure Rule): the hero's and Sintesi's cents, the Cashflow tile's «Risparmio», the
- * year's chip. No asset, or a total at or below zero (Sintesi prints no rows there) → no bar.
- */
-export function selectResourceBar(overview: DashboardOverviewPayload, words: OverviewMonthWords): ResourceFigure[] {
-  if (overview.flags.assetCount === 0 || overview.metrics.totalValue <= 0) return [];
-  const month = overview.expenseStats?.currentMonth;
-  const yearly = overview.variations.yearly;
-  return [
-    { label: 'Patrimonio', value: overview.metrics.totalValue, format: 'currency', decimals: 2 },
-    { label: 'Liquidità', value: overview.metrics.cashNetWorth, format: 'currency', decimals: 2 },
-    {
-      label: 'Risparmio',
-      value: month ? month.net : null,
-      format: 'currency',
-      ...(month ? {} : { reason: 'nessun movimento nel mese' }),
-    },
-    {
-      label: asLabel(words.inYear),
-      value: yearly ? yearly.percentage : null,
-      format: 'signed-percent',
-      decimals: 2,
-      ...(yearly ? {} : { reason: "nessuno snapshot da cui contare l'anno" }),
-    },
-  ];
 }
 
 /**

@@ -417,6 +417,15 @@ describe('buildAssistantMonthContext', () => {
     expect(bundle.netWorth.deltaPct).toBeCloseTo(-20);
   });
 
+  it.each([['of 0 €', 0, 5_000], ['below zero', -1_000, 6_000]])('gives the change with no percentage from a snapshot %s', async (_case, before, delta) => {
+    mockSnapshots([makeSnapshotDoc(2024, 12, before), makeSnapshotDoc(2025, 1, 5_000)]);
+    mockExpenses([]);
+
+    const bundle = await buildAssistantMonthContext('user1', { year: 2025, month: 1 });
+
+    expect(bundle.netWorth).toEqual({ start: before, end: 5_000, delta, deltaPct: null });
+  });
+
   // ── January → December previous month ────────────────────────────────────
 
   it('resolves previous month correctly for January (wraps to December of prior year)', async () => {

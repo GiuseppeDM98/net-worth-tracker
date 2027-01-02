@@ -9,6 +9,7 @@ import { NarrativeSegments, NarrativeText } from '@/components/ui/narrative-text
 import { useRowAnswer } from '@/components/ui/row-answers';
 import { CLOSED_ANSWER_CLASS, ASIDE_YIELDS_TO_ANSWER_CLASS } from '@/lib/utils/tabletComposition';
 import { AI_GENERATED_EYEBROW_CLASS, AI_GENERATED_SURFACE_CLASS } from '@/lib/constants/aiAccent';
+import { TILE_EYEBROW_CLASS } from '@/lib/constants/tileEyebrow';
 
 /**
  * A row of the small-screen composition, as `useMobileSections().collapse(id)` hands it to a
@@ -66,13 +67,8 @@ type TileProps = TileBaseProps &
 export const TILE_FOOTER_ACTION_CLASS =
   'inline-flex min-h-8 -my-2 items-center text-foreground underline-offset-2 hover:underline [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:-my-3.5';
 
-/**
- * The eyebrow every tile, every hero and the compact page header share. `tile-eyebrow` is the costume's
- * hook (its heading face, globals.css → Theme costume); the colour is a costume token with today's ink as
- * its fallback, a utility, so a caller's colour (`text-destructive`, the AI accent) still wins through `cn()`.
- */
-export const TILE_EYEBROW_CLASS =
-  'tile-eyebrow text-[10px] font-semibold uppercase tracking-[0.1em] text-[color:var(--costume-eyebrow-color,var(--muted-foreground))]';
+// Of a module of its own: a costume's chunk reads the class and must not carry the tile with it.
+export { TILE_EYEBROW_CLASS };
 
 /** A smaller eyebrow for labels INSIDE a tile (a KPI name, a list title). */
 export const TILE_SUB_EYEBROW_CLASS =

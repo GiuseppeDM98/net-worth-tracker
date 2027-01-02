@@ -16,7 +16,7 @@ rules below name.
 - **Prefetch**: `components/layout/ShellPrefetchGate.tsx`, `lib/utils/shellPrefetch.ts`, `e2e/shell.prefetch.spec.ts`
 - **Page frame**: `components/layout/{PageHeader,PageTabs,PageTabBar,PageContainer}.tsx` (`PageHeaderSkeleton`,
   `pageTabPanelId`), `components/ProtectedRoute.tsx`, `contexts/AuthContext.tsx`, `lib/hooks/useMediaQuery.ts`,
-  `components/ui/{tile,tile-grid-skeleton,skeleton,page-verdict}.tsx` (`TILE_EYEBROW_CLASS`); the «Crea snapshot»
+  `components/ui/{tile,tile-grid-skeleton,verdict-skeleton,skeleton,page-verdict}.tsx`, `lib/constants/tileEyebrow.ts` (`TILE_EYEBROW_CLASS`, re-exported by `tile.tsx`); the «Crea snapshot»
   action in `components/dashboard/overview/PanoramicaPage.tsx`
 - **The installed app**: `app/manifest.ts`, `scripts/buildAppIcons.mts` (`npm run icons:build`), `public/icons/`,
   `__tests__/appManifest.test.ts`; the install offer: `lib/utils/installPrompt.ts` (the script in `<head>` of `app/layout.tsx`), `lib/hooks/useInstallState.ts`, the tile in `components/settings/tabs/AspettoTab.tsx`, `__tests__/installPrompt.test.ts`
@@ -79,7 +79,7 @@ rules below name.
   a route rendered by the same `NavItems` as the groups (gated by `NEXT_PUBLIC_ASSISTANT_AI_ENABLED` at render); there
   is no banner component to restyle.
 - **The shell's label is the tiles' eyebrow**: sidebar group labels, the drawer's section labels and the compact
-  `PageHeader` all use `TILE_EYEBROW_CLASS` (`components/ui/tile.tsx`) — in `text-muted-foreground`
+  `PageHeader` all use `TILE_EYEBROW_CLASS` (`lib/constants/tileEyebrow.ts`) — in `text-muted-foreground`
   on the sidebar too since 2026-12-04, measured there in every theme (doc/guide/temi.md § The contrast floors).
   In a costume theme the shell's labels take the eyebrow's colour and its quiet text `--muted-foreground`
   (doc/guide/temi.md § Il costume). Do not reintroduce a 12px label in the chrome (DESIGN.md → The One-Eyebrow Rule).

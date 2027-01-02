@@ -860,13 +860,13 @@ describe('dashboardOverviewService — one round of reads, the write after the r
       warn.mockRestore();
     });
 
-    it('pins the source version at 32 and recomputes a summary stored at 31', async () => {
-      expect(DASHBOARD_OVERVIEW_SOURCE_VERSION).toBe(32);
+    it('pins the source version at 33 and recomputes a summary stored at 32', async () => {
+      expect(DASHBOARD_OVERVIEW_SOURCE_VERSION).toBe(33);
       const now = new Date('2026-04-15T13:00:00.000Z');
       overviewSummaryDocGetMock.mockResolvedValue({
         exists: true,
         updateTime: STALE_SUMMARY_UPDATE_TIME,
-        data: () => ({ ...storedSummary(now).data(), sourceVersion: 31 }),
+        data: () => ({ ...storedSummary(now).data(), sourceVersion: 32 }),
       });
 
       const result = await getDashboardOverview('user-1', { now });
@@ -903,6 +903,21 @@ describe('dashboardOverviewService — one round of reads, the write after the r
       expect(result.monthFlows?.pending).toEqual({ expenses: 0, income: 0, isAllToday: true });
     });
 
+    // A base at or below zero measures no percentage (`netWorthChangePct`). Seen red on 2027-01-02 with the old
+    // `{ value: 0, percentage: 0 }` on a base of zero.
+    it.each([
+      ['of 0 €', 0, 5000, { value: 5000, percentage: null }],
+      ['below zero', -1000, 5000, { value: 6000, percentage: null }],
+      ['of 0 €, and still nothing', 0, 0, { value: 0, percentage: 0 }],
+    ])('gives the month\'s change in euro after a snapshot %s', async (_case, before, total, expected) => {
+      assetsGetMock.mockResolvedValue({ docs: [account(total)] });
+      snapshotsGetMock.mockResolvedValue({ docs: [snapshotOf(2026, 3, before)] });
+
+      const result = await getDashboardOverview('user-1', { now });
+
+      expect(result.variations.monthly).toEqual(expected);
+    });
+
     it('hands over the row dated today whose account has not moved yet', async () => {
       assetsGetMock.mockResolvedValue({ docs: [account(100000)] });
       snapshotsGetMock.mockResolvedValue({ docs: [snapshotOf(2026, 3, 100000), snapshotOf(2026, 4, 100000)] });
@@ -923,6 +938,16 @@ describe('dashboardOverviewService — one round of reads, the write after the r
 
       expect(result.monthFlows).toEqual({ pensionPaidIn: 0, debts: [] });
       warn.mockRestore();
+    });
+
+    it.each([['of 0 €', 0, 5000], ['below zero', -1000, 6000]])('gives the year\'s change in euro, with no percentage, from a December %s', async (_case, december, value) => {
+      const year = new Date().getFullYear(); // calculateYearlyChange reads its own clock
+      assetsGetMock.mockResolvedValue({ docs: [account(5000)] });
+      snapshotsGetMock.mockResolvedValue({ docs: [snapshotOf(year - 1, 12, december)] });
+
+      const result = await getDashboardOverview('user-1', { now });
+
+      expect(result.variations.yearly).toEqual({ value, percentage: null });
     });
 
     it('keeps the year at 0 for an account whose only snapshot is this month\'s', async () => {

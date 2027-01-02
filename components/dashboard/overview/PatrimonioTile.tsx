@@ -52,8 +52,8 @@ export interface MarketDigestEntry {
 
 /** The two windows the hero chips read, either of them absent when there is no baseline. */
 export interface PatrimonioTileVariations {
-  monthly: { value: number; percentage: number } | null;
-  yearly: { value: number; percentage: number } | null;
+  monthly: { value: number; percentage: number | null } | null;
+  yearly: { value: number; percentage: number | null } | null;
 }
 
 interface PatrimonioTileProps {
@@ -114,7 +114,8 @@ export function VariationChip({
   className,
 }: {
   value: number;
-  percentage: number;
+  /** `null` (a base at or below zero) prints «—». */
+  percentage: number | null;
   caption: string;
   /** `LIFTED_FIGURE_CLASS` on a chip the phone's strip already prints. */
   className?: string;
@@ -132,7 +133,7 @@ export function VariationChip({
         <Icon className="h-[13px] w-[13px] shrink-0" aria-hidden="true" />
         {value >= 0 ? '+' : '−'}
         {/* The percentage is the text of the resource bar's «Da inizio anno» cell: signed on the printed value, «0,00%» at zero. */}
-        {cachedFormatCurrencyEUR(Math.abs(value))} ({formatSignedPercentIt(percentage, 2)})
+        {cachedFormatCurrencyEUR(Math.abs(value))} ({percentage === null ? '—' : formatSignedPercentIt(percentage, 2)})
       </span>
       <span className="text-[11px] text-muted-foreground">{caption}</span>
     </div>

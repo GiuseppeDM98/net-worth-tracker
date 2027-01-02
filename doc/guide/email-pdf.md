@@ -198,7 +198,7 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   household split), then the CASHFLOW 12 MESI block under its note — the one figure that is not the window's. Do not
   re-list what the bundle already carries — the largest single expenses are the standing example — and do not add a
   second cashflow computation: `resolveEmailPeriodRange` hands the email's own window to the range builder, whose
-  baseline is by construction the same snapshot the email calls `previousNetWorth`.
+  baseline is by construction the same snapshot the email calls `previousNetWorth`. It is `null` only without a snapshot of the period JUST before (a 0 € one is a figure, 2027-01-02): a skipped month still reads «è il primo periodo registrato», an older limit.
 - **The email's «mercato» is measured, Storico's own** (owner, 2026-12-16; `buildPeriodSplit` in `monthlyEmailService.ts`):
   the period's change goes through the Driver's meter (`createGrowthDriverMeter`, doc/guide/storico.md § the Driver) — one
   pair of snapshots for a month, the sum of the consecutive ones for a year — so email, Driver and Assistente print one market.
