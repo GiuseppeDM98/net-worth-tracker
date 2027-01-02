@@ -86,6 +86,11 @@
   any server dependency whose chain reaches an ESM-only package, grep its `require(` calls; the emulators cannot see
   this (`verifyIdToken` skips the signature there) and only a real token on a deploy proves it. The same bump pins
   the CLIENT `firebase` to ≥ 12.19 (one `@firebase/app`, CLAUDE.md § Known Issues).
+- **A build on Vercel carries no cache from the deploy before** (2027-01-02, `turbopackFileSystemCacheForBuild: false` in `next.config.ts`, held by
+  `__tests__/vercelConfig.test.ts`): the production deploy of PR #815 served the new JavaScript with the stylesheet of the day before, rule for rule —
+  Orbita's bar was in the page and invisible. Vercel restores `.next/cache` between builds, the one way yesterday's file could enter; the same two
+  builds in sequence on this machine came out right, so no local gate sees it. A build takes some 15 seconds more. After a deploy that changes
+  `app/globals.css`, look for a new class in the CSS the site serves, not only for the page that answers.
 - **A `server-only` module is not protected by `tsc`**: importing `lib/services/dividendService.ts` (Admin SDK) from a
   client page type-checks and dies in the browser as a Next build error («You're importing a module that depends on
   "server-only"») — the browser is the check (2026-09-06). A client page reads such a registry through a client
