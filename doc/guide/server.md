@@ -86,10 +86,12 @@
   any server dependency whose chain reaches an ESM-only package, grep its `require(` calls; the emulators cannot see
   this (`verifyIdToken` skips the signature there) and only a real token on a deploy proves it. The same bump pins
   the CLIENT `firebase` to ≥ 12.19 (one `@firebase/app`, CLAUDE.md § Known Issues).
-- **A build on Vercel carries no cache from the deploy before** (2027-01-02, `turbopackFileSystemCacheForBuild: false` in `next.config.ts`, held by
+- **A build uses no Turbopack cache of a build before it** (2027-01-02, `turbopackFileSystemCacheForBuild: false` in `next.config.ts`, held by
   `__tests__/vercelConfig.test.ts`): the production deploy of PR #815 served the new JavaScript with the stylesheet of the day before, rule for rule —
-  Orbita's bar was in the page and invisible. Vercel restores `.next/cache` between builds, the one way yesterday's file could enter; the same two
-  builds in sequence on this machine came out right, so no local gate sees it. A build takes some 15 seconds more. After a deploy that changes
+  Orbita's bar was in the page and invisible. Vercel restores `.next/cache` between builds, the one way known for yesterday's file to enter (its build log was
+  not read), and this cache had already handed this machine an old stylesheet twice (2026-12-07 and 2026-12-31, doc/guide/e2e-suite.md § The suite's speed). It is not
+  every time: the same two builds in sequence came out right here that day, and the E2E build drops the cache before it starts, so no gate saw it. The first
+  deploy with the cache off (PR #816) served the right stylesheet. A build takes some 15 seconds more (on this machine). After a deploy that changes
   `app/globals.css`, look for a new class in the CSS the site serves, not only for the page that answers.
 - **A `server-only` module is not protected by `tsc`**: importing `lib/services/dividendService.ts` (Admin SDK) from a
   client page type-checks and dies in the browser as a Next build error («You're importing a module that depends on

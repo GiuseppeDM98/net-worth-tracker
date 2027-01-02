@@ -290,8 +290,8 @@ whole run AT ONE WORKER, on the Windows machine (8 logical cores, 31,5 GB, Playw
   stylesheet, never the test: `--foreground` of `.dark[data-theme=retro-arcade]` in `.next-e2e-build/static/chunks/*.css`
   against `app/globals.css`. It came back on 2026-12-31, `--force` included (the new rules in no stylesheet of the build,
   the JavaScript new), so `e2eBuild.mjs` now drops `cache/turbopack` before every build (`dropBundlerCache`,
-  `__tests__/buildFingerprint.test.ts`). `perf:build` has no such guard: `.next-perf` is deleted by hand before a measure
-  (doc/guide/velocita.md).
+  `__tests__/buildFingerprint.test.ts`). On 2027-01-02 it reached production, and the cache is off for every `next build` since, `perf:build` included
+  (doc/guide/server.md § Server Layer and API Authorization).
 - **The measures of 2026-11-13 that still hold**: the first visit of each page costs `next dev` 20,6 s in a whole run (49
   paths, 1236 requests; `.next-e2e/dev/cache` is Turbopack's persistent cache, 1,3 GB) — gone on the build; the six logins
   are slower on `next dev` (15,9 s against 3,7 that day); before lever 2, `global-setup`'s eight seeds were ~5 s each in

@@ -97,7 +97,8 @@ papaparse 6,1. Le ultime tre sono misurate e scartate: nessuna sessione le prend
   «Draft Release Temp.md», e lo stash si ferma a metà). **Le due
   build si fanno a freddo** (2026-12-07): una `.next-perf` rimasta da una build precedente ha letto fino a 4 KB gz in
   meno della build a freddo degli stessi sorgenti, e una crescita vera è passata per «0,2» — `rm -rf .next-perf` prima
-  di ciascuna delle due misure. **Un commit più vecchio non compila sui `validator.ts` delle build più nuove**
+  di ciascuna delle due misure. Dal 2027-01-02 `next build` non usa più quella memoria (`next.config.ts`): la cancellazione serve ancora
+  quando il genitore è di prima. **Un commit più vecchio non compila sui `validator.ts` delle build più nuove**
 (2026-12-09): `perf:build` fa il type-check di tutto il `tsconfig`, e i file generati in `.next/types`,
 `.next/dev/types`, `.next-e2e/dev/types` e `.next-e2e-build/types` nominano route che il genitore non ha ancora
 (TS2307, «Failed to type check») — si cancellano prima della build del genitore, come ogni file `.next*` generato
