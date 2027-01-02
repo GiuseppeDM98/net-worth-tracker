@@ -270,7 +270,7 @@ page that does (owner, 2026-12-05); the whole payload travels with it.
   The market digest lists the pension funds as their own line (`PENSION_BAND_KEY`), so the top mover can be that key —
   and when it was, the verdict printed «e pension hanno fatto il grosso del lavoro». A key the map does
   not know DROPS the clause (the Narrative Honesty Rule), never prints the key with a guessed verb; the test walks
-  `ASSET_CLASS_SEQUENCE ∪ {PENSION_BAND_KEY}`. The Cashflow tile's «Ad agosto» / «come ad agosto» (not printed over a previous month at zero or below, 2027-01-02) come from
+  `ASSET_CLASS_SEQUENCE ∪ {PENSION_BAND_KEY}`. The Cashflow tile's «Ad agosto» / «come ad agosto» (not printed over a previous month at zero or below when the two differ, 2027-01-02) come from
   `atPreviousMonth` in the same module — no component types a preposition.
 - **The tax on a sale is named in the HEADLINE when it explains the drop** (owner's call): `resolveDeclineCause` has a
   seventh cause, `taxes-despite-market` — the market gained and the estimated tax is at least half of the whole drop
@@ -481,7 +481,7 @@ The second page composed for a small screen (2026-10-11, PR #452; its spec, reti
   months.
 - **A change from a snapshot at or below zero has its euro and no percentage** (owner, 2027-01-02, source version 33; `netWorthChangePct`,
   `lib/utils/cents.ts`, read in cents; tests `__tests__/netWorthChange.test.ts`): «+5000,00 € (—)» for the month and the year, on the chips, in the verdicts of the Panoramica and of Patrimonio, in the
-  Assistente (a chosen period included), in Storico's yearly variations (the euro alone in the sentence; on «%» no bar, «—» in its tip) and in the periodic emails, which called such a period
+  Assistente (a chosen period included), in Storico's «Variazione anno su anno» (the euro alone in the sentence; on «%» no bar, «—» in its tip) and in the periodic emails, which called such a period
   the first recorded (`previousNetWorth` is `null` only without a snapshot of the period before; a period that did not move is «in pari»; the row against a year before keeps the euro alone). Where the percentage stands alone — the strip, the resource bar — the reason is «l'anno parte da
   0 €» or «l'anno parte da sotto zero» (`describeMissingYearPct`, `lib/utils/costumePiece.ts`). Before, a base of 0 € answered «+0,00 €» or nothing, and one below zero a percentage with its sign
   turned over (0% in Storico). Zero to zero stays a 0%; a growth a tax took is then `eroded`, never `flat`.

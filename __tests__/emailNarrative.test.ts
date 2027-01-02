@@ -311,6 +311,12 @@ describe('buildPeriodEmailVerdict', () => {
     expect(buildPeriodEmailVerdict(still)).toMatchObject({ headline: 'Agosto è in pari.', tone: 'neutral' });
     expect(buildPeriodEmailVerdict({ ...still, totalIncome: 100, totalExpenses: 500 }).headline).toBe('Agosto è in pari.');
     expect(plain(describeNetWorthTile({ period: AUGUST, previousNetWorth: 0, netWorthDelta: 0, netWorthDeltaPct: 0 }))).toBe('Rispetto a luglio non è cambiato.');
+    // A few cents down print as no change: the headline and the tile say the same.
+    const centsDown = { ...still, previousNetWorth: 10000, currentNetWorth: 9999.7, netWorthDelta: -0.3, netWorthDeltaPct: -0.003, marketEffect: -0.3 };
+    expect(buildPeriodEmailVerdict(centsDown)).toMatchObject({ headline: 'Agosto è in pari.', tone: 'neutral' });
+    const ranked = buildPeriodEmailVerdict({ ...centsDown, rank: { position: 9, total: 9, scope: 'month', trend: 'decline' } });
+    expect(plain(ranked.sentence)).toContain('Il patrimonio vale 10.000 €: +0 € (+0,00%) su luglio.');
+    expect(plain(ranked.sentence)).not.toContain('calo più marcato');
   });
 
   it('drops the savings clause when nothing came in', () => {

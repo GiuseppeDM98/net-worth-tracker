@@ -300,19 +300,20 @@ function resolveHeadline(input: PeriodEmailVerdictInput): { headline: string; to
     return { headline: `${subject} è il primo periodo registrato.`, tone: 'neutral' };
   }
 
+  // Grown only on paper: the tax on the period's sales took at least half of the growth — the
+  // Panoramica's rule (`resolveTaxedGrowth`), which needs only Δ and the tax; `null` on a fall.
+  const taxedGrowth = resolveTaxedGrowth({
+    delta: input.netWorthDelta,
+    deltaPct: input.netWorthDeltaPct,
+    salesTax: input.sales?.estimatedTax ?? null,
+  });
+  if (taxedGrowth) {
+    return { headline: taxedGrowthHeadline(subject, taxedGrowth, input.sales, 'è cresciuto'), tone: 'warning' };
+  }
+  // Nothing moved as printed, up or down, an account still at 0 € included: no growth to credit and no fall to blame.
+  if (printsAsZero(input.netWorthDelta)) return { headline: `${subject} è in pari.`, tone: 'neutral' };
+
   if (input.netWorthDelta >= 0) {
-    // Grown only on paper: the tax on the period's sales took at least half of the growth — the
-    // Panoramica's rule (`resolveTaxedGrowth`), which needs only Δ and the tax.
-    const taxedGrowth = resolveTaxedGrowth({
-      delta: input.netWorthDelta,
-      deltaPct: input.netWorthDeltaPct,
-      salesTax: input.sales?.estimatedTax ?? null,
-    });
-    if (taxedGrowth) {
-      return { headline: taxedGrowthHeadline(subject, taxedGrowth, input.sales, 'è cresciuto'), tone: 'warning' };
-    }
-    // Nothing moved, as an account still at 0 €: no growth to credit or to qualify.
-    if (printsAsZero(input.netWorthDelta)) return { headline: `${subject} è in pari.`, tone: 'neutral' };
     if (isIncomeBelowZero(input.totalIncome)) {
       return { headline: `${subject} è cresciuto, ma le entrate sono state sotto zero.`, tone: 'warning' };
     }
@@ -349,7 +350,11 @@ function resolveHeadline(input: PeriodEmailVerdictInput): { headline: string; to
  * → no savings rate; nothing attributable → no market clause; no Hall of Fame standing → no
  * record clause. What is left is always a complete Italian sentence.
  */
-export function buildPeriodEmailVerdict(input: PeriodEmailVerdictInput): PageVerdictModel {
+export function buildPeriodEmailVerdict(measured: PeriodEmailVerdictInput): PageVerdictModel {
+  // A change of a few cents prints as none: it takes no sign and holds no place among the growths or the falls.
+  const input = printsAsZero(measured.netWorthDelta)
+    ? { ...measured, netWorthDelta: 0, netWorthDeltaPct: measured.netWorthDeltaPct === null ? null : 0, rank: null }
+    : measured;
   const { headline, tone } = resolveHeadline(input);
   const hasBaseline = input.previousNetWorth !== null;
   const savings = input.totalIncome - input.totalExpenses;

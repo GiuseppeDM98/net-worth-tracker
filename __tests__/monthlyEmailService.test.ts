@@ -1208,14 +1208,30 @@ describe('buildMonthlyEmailData', () => {
     expect(result!.periodType).toBe('monthly');
   });
 
-  // The mock answers both periods with the same snapshot: one of 0 € is a figure, none is not (emailNarrative.ts).
-  it('keeps a previous snapshot of 0 € as a figure', async () => {
-    collectionMocks['monthly-snapshots'] = { empty: false, docs: [{ data: () => ({ totalNetWorth: 0, liquidNetWorth: 0, byAssetClass: {} }) }] };
+  // The period's snapshot is read first, the one before after it: the mock hands each its own. The email itself is drawn, for
+  // the words hang on the 0 € being a figure and on a missing snapshot being none.
+  it.each([
+    ['of 0 €', [{ data: () => ({ totalNetWorth: 0, liquidNetWorth: 0, byAssetClass: {} }) }], { previousNetWorth: 0, netWorthDelta: 5000, netWorthDeltaPct: null }, 'Marzo è cresciuto', 'primo periodo registrato'],
+    ['that is missing', [], { previousNetWorth: null, netWorthDeltaPct: null }, 'Marzo è il primo periodo registrato', 'Rispetto a febbraio'],
+  ])('tells a previous snapshot %s', async (_case, previousDocs, figures, said, unsaid) => {
+    let reads = 0;
+    collectionMocks['monthly-snapshots'] = {
+      empty: false,
+      get docs() {
+        return reads++ === 0 ? [{ data: () => ({ totalNetWorth: 5000, liquidNetWorth: 5000, byAssetClass: { cash: 5000 } }) }] : previousDocs;
+      },
+    };
     collectionMocks['expenses'] = { docs: [] };
     collectionMocks['dividends'] = { docs: [] };
 
     const result = await buildMonthlyEmailData('user-1', 2025, 3);
-    expect(result).toMatchObject({ previousNetWorth: 0, netWorthDelta: 0, netWorthDeltaPct: 0 });
+    expect(result).toMatchObject(figures);
+    const html = generateEmailHtml(result!);
+    expect(html).toContain(said);
+    expect(html).not.toContain(unsaid);
+    // The period before is a figure of the tile only when it was recorded, and so is the market's footer.
+    expect(html.includes('Febbraio 2025')).toBe(previousDocs.length > 0);
+    expect(html.includes('non è misurabile per questo periodo')).toBe(previousDocs.length > 0);
   });
 
   it('sums income and expense amounts correctly', async () => {
