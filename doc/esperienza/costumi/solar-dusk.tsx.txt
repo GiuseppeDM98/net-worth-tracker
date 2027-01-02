@@ -1,6 +1,6 @@
 /** Tramonto's parts (DESIGN.md → The Costume Rule): the page emblems, the hero curve's marks, the piece, the drawing beside an absence, the wait. */
 import { useState } from 'react';
-import { TILE_EYEBROW_CLASS } from '@/components/ui/tile';
+import { TILE_EYEBROW_CLASS } from '@/lib/constants/tileEyebrow';
 import { cn } from '@/lib/utils';
 import { getItalyDateIso } from '@/lib/utils/dateHelpers';
 import { cachedFormatCurrencyEUR, formatSignedPercentIt } from '@/lib/utils/formatters';
@@ -27,7 +27,7 @@ const RAYS = Array.from({ length: 8 }, (_, k) => {
 }).join('');
 
 /** The year's arc: the sun where today falls between 1 January and 31 December, the year's change beside it. */
-function YearArcPiece({ overview }: CostumePieceProps) {
+function YearArcPiece({ overview, words }: CostumePieceProps) {
   // The Italian day, read once when the piece mounts.
   const [todayIso] = useState(() => getItalyDateIso());
   const arc = selectYearArc(overview, todayIso);
@@ -59,8 +59,8 @@ function YearArcPiece({ overview }: CostumePieceProps) {
         {/* The hero's year chip, figure for figure: «+» from zero up, the amount with its cents. */}
         {arc.change && (
           <p className="mt-[5px] text-[15px] leading-5">
-            <span className={cn('font-mono font-medium', signTextClass(arc.change.value))}>{(arc.change.value >= 0 ? '+' : '−') + cachedFormatCurrencyEUR(Math.abs(arc.change.value))}</span> da inizio anno ·{' '}
-            <span className={cn('font-mono', signTextClass(arc.change.value))}>{formatSignedPercentIt(arc.change.percentage, 2)}</span>
+            <span className={cn('font-mono font-medium', signTextClass(arc.change.value))}>{(arc.change.value >= 0 ? '+' : '−') + cachedFormatCurrencyEUR(Math.abs(arc.change.value))}</span> {words.inYear} ·{' '}
+            <span className={cn('font-mono', signTextClass(arc.change.value))}>{arc.change.percentage === null ? '—' : formatSignedPercentIt(arc.change.percentage, 2)}</span>
           </p>
         )}
         <p className="mt-[3px] max-w-[56ch] text-[13px] leading-5 text-muted-foreground">{arc.sentence}</p>

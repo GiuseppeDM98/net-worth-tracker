@@ -897,6 +897,7 @@ html[data-vt="page"]::view-transition-image-pair(page-verdict) {
   --costume-tip-background: initial;
   --costume-tip-border: initial;
   --costume-tip-shadow: initial;
+  --costume-piece-height: initial;
 }
 
 .dark[data-theme="egeo"] [data-costume-scope] {
@@ -1056,6 +1057,7 @@ html[data-vt="page"]::view-transition-image-pair(page-verdict) {
   --costume-tip-background: initial;
   --costume-tip-border: initial;
   --costume-tip-shadow: initial;
+  --costume-piece-height: 59px;
 }
 
 .dark[data-theme="orbita"] [data-costume-scope] {
@@ -1231,6 +1233,35 @@ html[data-vt="page"]::view-transition-image-pair(page-verdict) {
 [data-costume] [data-costume-scope] .costume-ring[data-ring-ornament="off"]::before {
   display: none;
 }
+/* A costume's piece (CostumePieceSlot): in the flow only where the costume declares its height, on a screen of
+   1440 and more. The bottom margin is the row gap of its parent (`space-y-4` writes it on this element), taken
+   back where no height is declared: a costume without a piece shows no gap. */
+@media screen and (min-width: 1440px) {
+  [data-costume] [data-costume-scope] .costume-piece-slot {
+    display: block;
+    height: var(--costume-piece-height, 0px);
+    margin-block-end: min(var(--costume-piece-height, 0px), 1rem);
+  }
+}
+/* A wait's five steps (components/ui/theme-costume.tsx → CostumeWait): still, the first three are lit; where
+   motion is welcome they light one after another on six beats of 300ms and start again. */
+[data-costume] [data-costume-scope] .costume-wait-step {
+  opacity: 0;
+}
+[data-costume] [data-costume-scope] .costume-wait-step:is([data-step='1'], [data-step='2'], [data-step='3']) {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-costume] [data-costume-scope] .costume-wait-step[data-step='2'] { animation: costume-wait-2 1800ms step-end infinite; }
+  [data-costume] [data-costume-scope] .costume-wait-step[data-step='3'] { animation: costume-wait-3 1800ms step-end infinite; }
+  [data-costume] [data-costume-scope] .costume-wait-step[data-step='4'] { animation: costume-wait-4 1800ms step-end infinite; }
+  [data-costume] [data-costume-scope] .costume-wait-step[data-step='5'] { animation: costume-wait-5 1800ms step-end infinite; }
+}
+/* The first step is lit for the whole cycle: it takes no animation. */
+@keyframes costume-wait-2 { 0% { opacity: 0; } 16.67%, 100% { opacity: 1; } }
+@keyframes costume-wait-3 { 0% { opacity: 0; } 33.33%, 100% { opacity: 1; } }
+@keyframes costume-wait-4 { 0% { opacity: 0; } 50%, 100% { opacity: 1; } }
+@keyframes costume-wait-5 { 0% { opacity: 0; } 66.67%, 100% { opacity: 1; } }
 /* Paper is the palette's: every scope property back to «off». */
 @media print {
   [data-costume] [data-costume-scope] {
@@ -1284,6 +1315,7 @@ html[data-vt="page"]::view-transition-image-pair(page-verdict) {
     --costume-tip-background: initial !important;
     --costume-tip-border: initial !important;
     --costume-tip-shadow: initial !important;
+    --costume-piece-height: initial !important;
   }
 }
 /* ─── End of theme costume ── */

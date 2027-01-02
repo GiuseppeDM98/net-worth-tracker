@@ -1,13 +1,14 @@
 /**
  * The Orbita costume at 390 (DESIGN.md → The Costume Rule): square tiles with their corner marks, the verdict in
  * Chakra Petch uppercase at 24px (the page-verdict's own size below 1440), an 18px planet beside the phone's title,
- * no resource bar (it is a desktop figure: `hidden desktop:flex`) and no horizontal overflow.
+ * no resource bar, nor its place (a piece is drawn from 1440 up) and no horizontal overflow.
  * The account's `colorTheme` is written for the run and put back (`e2e/themeEgeo.ts`).
  *
- * Seen red (2026-11-22) with `desktop:flex` → `flex` (the bar visible at 390) and with `--radius-2xl: 0rem` back to
- * the palette's 1rem (tiles rounded).
+ * Seen red (2026-11-22) with `--radius-2xl: 0rem` back to the palette's 1rem (tiles rounded); (2027-01-01) with the media
+ * query taken off the piece's rule (its place open at 390).
  */
 import { expect, test } from '@playwright/test';
+import { PIECE_SLOT, computedOf } from './themeCostume';
 import { restoreColorTheme, settle, setAccountColorTheme, startWith, styleOf } from './themeEgeo';
 
 const MODES = ['light', 'dark'] as const;
@@ -45,8 +46,9 @@ for (const mode of MODES) {
     }));
     await expect.poll(emblem).toEqual({ tag: 'svg', hidden: 'true', width: '18', circles: 1, ellipses: 1 });
 
-    // The bar is in the DOM (the theme has one) and hidden below desktop:.
+    // The piece's place is in the page and out of the flow; the bar is not rendered.
     await expect(page.locator('dl[aria-label="Quadro rapido"]')).toBeHidden();
+    expect(await computedOf(page, PIECE_SLOT, 'display')).toBe('none');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
 }

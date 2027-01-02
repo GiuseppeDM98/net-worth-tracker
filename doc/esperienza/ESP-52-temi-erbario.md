@@ -121,7 +121,7 @@ What it reads: the goals in progress the payload already holds (`goalProgressLis
 
 **The comp's flower at 100 % is not drawn**: a reached goal leaves the list, so the bud is the plant's last stage. The slot: 1 + 8 + 56 + 10 + 1 = 76.
 
-**The gate.** `CostumePieceMeta` gains `needs?: 'goals'` (`lib/constants/colorTheme.ts`, pure data); `lib/utils/overviewSummary.ts` gains
+**The gate.** `CostumePieceMeta` gains `needs?: 'goals'` (`lib/constants/colorTheme.ts`, pure data); `lib/utils/costumePiece.ts` gains (never `overviewSummary.ts`: a costume's chunk must not carry it, `__tests__/costumePiece.test.ts`)
 
 ~~~ts
 /** The goals in progress, in the Panoramica's order: the list, or the single goal of a payload older than it. */
@@ -130,30 +130,34 @@ export function goalsInProgress(overview: DashboardOverviewPayload): DashboardOv
 }
 ~~~
 
-which `describeOverviewAsides` and `describeOverviewClosedAnswers` (`lib/utils/overviewSummary.ts:184` and `:235` @ a17ae44d), the goals' memo of the Panoramica (`components/dashboard/overview/PanoramicaPage.tsx`; `app/dashboard/page.tsx:257` @ a17ae44d) and the selector read; and `CostumePieceSlot` becomes
+which `describeOverviewAsides` and `describeOverviewClosedAnswers` (`lib/utils/overviewSummary.ts:184` and `:235` @ a17ae44d), the goals' memo of the Panoramica (`components/dashboard/overview/PanoramicaPage.tsx`; `app/dashboard/page.tsx:257` @ a17ae44d) and the selector read; and `CostumePieceSlot` becomes (the silhouette as it stands: `isHydrated`, `settledTheme` and its effect)
 
 ~~~tsx
-export function CostumePieceSlot({ overview }: { overview: DashboardOverviewPayload | null }) {
+export function CostumePieceSlot({ overview, words }: CostumePieceSlotProps) {
+  const { colorTheme } = useColorTheme();
   const Piece = useCostumeParts()?.piece;
   // The registry's entry: `null` in the server's HTML, in a palette theme and out of the scope.
   const piece = useThemeCostume()?.piece ?? null;
   const compact = useCompactLayout();
   // A piece that needs the goals holds no room while the page waits: its height is written here, once a goal is in progress.
   const late = piece?.needs === 'goals';
+  // … `settledTheme` and its effect, unchanged.
   if (overview && (!hasCostumePiece(overview) || (late && goalsInProgress(overview).length === 0))) return null;
+  const isWaiting = (Boolean(piece) || !isHydrated) && (!overview || (!Piece && settledTheme !== colorTheme));
   return (
     <div
       data-costume-piece=""
       className={COSTUME_PIECE_SLOT_CLASS}
       style={late && overview ? ({ '--costume-piece-height': `${piece.height}px` } as CSSProperties) : undefined}
     >
-      {Piece && overview && !compact && <Piece overview={overview} />}
+      {isWaiting && <Skeleton className="h-full" />}
+      {Piece && overview && !compact && <Piece overview={overview} words={words} />}
     </div>
   );
 }
 ~~~
 
-**No room while the page waits (decision 138).** Erbario's scope block declares `--costume-piece-height: initial`: the slot's box is 0px high and takes no margin until the data is in. With a goal in progress the slot then writes the registry's 76px on itself and the greenhouse enters — one shift of 76px and the 16px gap, at the data's arrival; without one the slot leaves and nothing moves. The theme is read after hydration only (`useThemeCostume()` is `null` in the server's HTML): a late piece is drawn after the data, so nothing depends on it before.
+**No room while the page waits (decision 138).** Erbario's scope block declares `--costume-piece-height: initial`: the slot's box is 0px high and takes no margin until the data is in (its silhouette fills the box, so it is not seen either). With a goal in progress the slot then writes the registry's 76px on itself and the greenhouse enters — one shift of 76px and the 16px gap, at the data's arrival; without one the slot leaves and nothing moves. The theme is read after hydration only (`useThemeCostume()` is `null` in the server's HTML): a late piece is drawn after the data, so nothing depends on it before.
 
 The pure selector is [costumi/erbario.piece.ts.txt](costumi/erbario.piece.ts.txt) → `components/costumes/erbario.piece.ts`; the
 component (in the module) only draws its model. The slot is 76px high where it shows (`COLOR_THEME_META`); `__tests__/costumeParts.test.ts`, which holds the scope's `--costume-piece-height` equal to the registry's height, gains the one exception: a piece with `needs` declares `initial` in its scope block, never a length.
@@ -162,7 +166,7 @@ component (in the module) only draws its model. The slot is 76px high where it s
 
 - **The theme's id.** `COLOR_THEMES` gains `'erbario'` at the end of the list; the init script's lists, Aspetto's swatches and the validation of a stored theme derive from the registry and need no line of their own.
 - **The counts in the words.** README.md:138 (the number word of «… selectable color themes» → ten), `doc/guide/temi.md:3` and `:9` (the theme blocks → twenty, the themes → ten), `doc/guide/temi.md:136` and CLAUDE.md's Themes line name or count the themes: each gains this one (§ 9).
-- **The piece's gate** (§ 4.5): `needs` in the registry's type, `goalsInProgress` in `lib/utils/overviewSummary.ts`, the slot's condition in `components/dashboard/overview/CostumePieceSlot.tsx`. No other costume declares `needs`.
+- **The piece's gate** (§ 4.5): `needs` in the registry's type, `goalsInProgress` in `lib/utils/costumePiece.ts`, the slot's condition in `components/dashboard/overview/CostumePieceSlot.tsx`. No other costume declares `needs`.
 
 ## 5. Constraints and traps
 
@@ -187,7 +191,7 @@ component (in the module) only draws its model. The slot is 76px high where it s
 | U4 | `__tests__/costumeErbario.test.tsx` (new, `dom`) | the module renders: twelve emblems, each an `svg` child with no `oklch(` in its markup; the piece, given a payload built in the test (the shape of `makeOverview` in `__tests__/overviewSummary.test.ts`), is a `section` named «La serra degli obiettivi» with a list item per goal, each name and its percentage in `font-mono` — «83%» for 82.7, the tile's rounding; with six goals, «e 2 altri»; the absence's art and the wait's five steps render | return `null` from the piece's component |
 | U5 | `__tests__/{chartPaletteDistinctness,mutedForegroundContrast,actionColorContrast,themeContrast,themeCostumeContrast,chartColorsContext}.test.ts` (their loops) | green on `erbario`, both faces: K1–K8 on the costume's ground, eyebrow ink, ornament, accent | set the light `--costume-eyebrow-color` to `oklch(0.58 0.09 150)` |
 | U6 | `__tests__/colorTheme.test.ts`, `__tests__/aspettoTab.test.tsx` (their loops) | the registry has `erbario` named «Erbario»; `isColorTheme('erbario')` is true; the init script accepts it; Aspetto lists its swatch | rename the id |
-| U7 | `__tests__/costumePieceSlot.test.tsx` (extended), `__tests__/overviewSummary.test.ts` (extended), `__tests__/costumeParts.test.ts` (the exception) | a costume whose piece says `needs: 'goals'`: with a goal in progress the slot carries the inline `--costume-piece-height` of the registry's height; with none it is not rendered; `overview: null` → the slot, with no inline height; a costume without `needs` keeps its slot on an account with no goal and never writes the property; `goalsInProgress` returns the list, the single goal of an old payload, or `[]`; the scope block of a piece with `needs` declares `--costume-piece-height: initial` | drop the `needs` clause from the slot's gate |
+| U7 | `__tests__/costumePieceSlot.test.tsx` (extended), `__tests__/costumePiece.test.ts` (extended), `__tests__/costumeParts.test.ts` (the exception) | a costume whose piece says `needs: 'goals'`: with a goal in progress the slot carries the inline `--costume-piece-height` of the registry's height; with none it is not rendered; `overview: null` → the slot, with no inline height; a costume without `needs` keeps its slot on an account with no goal and never writes the property; `goalsInProgress` returns the list, the single goal of an old payload, or `[]`; the scope block of a piece with `needs` declares `--costume-piece-height: initial` | drop the `needs` clause from the slot's gate |
 | X1 | `e2e/theme.erbario.spec.ts`, `theme.erbario.mobile.spec.ts`, `theme.erbario.tablet.spec.ts` (new) | at 1440, light and dark: the first tile's inner hairline (an inset `box-shadow`) and 3px radius; a tile eyebrow at 15px in Cormorant SC, the verdict heading in Cormorant Garamond italic; the header band 14px high, its sprig's stroke equal to the computed `--costume-ornament`; an emblem in every link of the sidebar and on «Impostazioni» in the account menu (as many as the navigation shows: the Assistente's link follows its flag), each an `svg` without the `lucide` class; the hero's end mark; the `::before` of a ring WITHOUT `data-ring-ornament` displayed, its background not `none` (on an «off» ring the background still answers; a figure of seven characters is «off»: doc/guide/grafici.md § Per-page blind spots); an icon's computed `stroke-width` `1.4px` (the hand's stroke, in the units of lucide's 24 grid, whatever the icon's box); the piece on the wire — the overview's response patched as `e2e/overviewFixture.ts` does (`page.route`, `route.fetch()`, `route.fulfill`), `goalProgressList` holding three invented goals at 82.7, 39.4 and 72.5 % and `goalProgress` its head —: the slot is 0px high while the response is held and 76px after it, the verdict moving down once, by 92px; a second case with `goalProgressList: []`: no `[data-costume-piece]` once the data is in and `layoutShiftSince` 0; at 390 and on both tablet viewports no piece, no horizontal overflow, the heading in its face | drop `--costume-eyebrow-font` back to the heading face |
 | X2 | `e2e/theme.costume{,.mobile,.tablet,.analisi,.hof}.spec.ts`, `e2e/shell.boot*.spec.ts` (their loops over the registry; the hand-keyed tables read through `rowOf` — `PILL`, `HEADING_CASE`, `TILE_IMAGE` and `EMBLEMS` in `e2e/themeCostume.ts`, `RADII`, `FRAME_RADIUS`, `HEADLINE_SIZE`, the mobile `FRAME` and `DRAWER_RADIUS`, the tablet's `RAIL`, `TAB` and `FRAME` — gain this costume's row, its values the scope block's, measured on the page in this session) | green with `erbario` among the costumes: the face, the scope, the portalled surfaces, the wait's drawing, the boot without a flash | leave this costume's row out of `RADII` (`rowOf` throws on the loop's turn for it) |
 

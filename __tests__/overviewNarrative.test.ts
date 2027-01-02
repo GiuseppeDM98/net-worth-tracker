@@ -64,6 +64,18 @@ const AUGUST: OverviewVerdictInput = {
   topMover: { assetClass: 'equity', delta: 3480 },
 };
 
+describe('buildOverviewVerdict after a monthly snapshot of 0 €', () => {
+  it('should print the month\'s euro with «—» in place of the percentage', () => {
+    const verdict = buildOverviewVerdict({ ...AUGUST, monthlyVariation: { value: 412380.52, percentage: null }, yearlyVariation: null });
+    expect(plain(verdict.sentence)).toContain('Il patrimonio vale 412.380,52 €: +412.380,52 € (—) su luglio, nuovo massimo storico.');
+  });
+
+  it('should print the year the same way, its euro first', () => {
+    const verdict = buildOverviewVerdict({ ...AUGUST, yearlyVariation: { value: 412380.52, percentage: null }, isNewATH: false });
+    expect(plain(verdict.sentence)).toContain('su luglio, +412.380,52 € (—) da inizio anno.');
+  });
+});
+
 /**
  * The lived cashflow the page builds from the payload (`resolveLivedCashflow`): `income` and
  * `expenses` are the WHOLE month, calendar included, as the payload carries them.

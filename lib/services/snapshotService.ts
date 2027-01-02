@@ -13,6 +13,7 @@
  * Snapshots are sorted by year (asc), then month (asc) for chronological order.
  */
 
+import { netWorthChangePct } from '@/lib/utils/cents';
 import {
   collection,
   doc,
@@ -73,23 +74,19 @@ export async function getUserSnapshots(
  *
  * @param currentNetWorth - Current total net worth
  * @param previousSnapshot - Most recent snapshot (null if no snapshots exist)
- * @returns Object with absolute value change and percentage change
+ * @returns The change in euro and in percent (`netWorthChangePct`: `null` on a base at or below zero)
  */
 export function calculateMonthlyChange(
   currentNetWorth: number,
   previousSnapshot: MonthlySnapshot | null
 ): {
   value: number;
-  percentage: number;
+  percentage: number | null;
 } {
-  if (!previousSnapshot || previousSnapshot.totalNetWorth === 0) {
-    return { value: 0, percentage: 0 };
-  }
+  if (!previousSnapshot) return { value: 0, percentage: 0 };
 
   const value = currentNetWorth - previousSnapshot.totalNetWorth;
-  const percentage = (value / previousSnapshot.totalNetWorth) * 100;
-
-  return { value, percentage };
+  return { value, percentage: netWorthChangePct(previousSnapshot.totalNetWorth, value) };
 }
 
 /**
@@ -102,14 +99,14 @@ export function calculateMonthlyChange(
  *
  * @param currentNetWorth - Current total net worth
  * @param snapshots - Array of all snapshots (sorted chronologically)
- * @returns Object with absolute value change and percentage change, or null if no baseline found
+ * @returns The change in euro and in percent (`netWorthChangePct`), or null if no baseline found
  */
 export function calculateYearlyChange(
   currentNetWorth: number,
   snapshots: MonthlySnapshot[]
 ): {
   value: number;
-  percentage: number;
+  percentage: number | null;
 } | null {
   if (snapshots.length === 0) {
     return null;
@@ -124,14 +121,12 @@ export function calculateYearlyChange(
     snapshots.find(s => s.year === currentYear - 1 && s.month === 12) ??
     snapshots.find(s => s.year === currentYear);
 
-  if (!baseline || baseline.totalNetWorth === 0) {
+  if (!baseline) {
     return null;
   }
 
   const value = currentNetWorth - baseline.totalNetWorth;
-  const percentage = (value / baseline.totalNetWorth) * 100;
-
-  return { value, percentage };
+  return { value, percentage: netWorthChangePct(baseline.totalNetWorth, value) };
 }
 
 /**

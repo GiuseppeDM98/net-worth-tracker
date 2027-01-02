@@ -77,7 +77,9 @@ export const DASHBOARD_OVERVIEW_SUMMARY_COLLECTION = 'dashboardOverviewSummaries
 // summary would keep printing the month's net over rows that exceed it.
 // Bumped from 31→32: topAssets weigh on what is owned, null for a debt (2026-12-28) — a stored summary would keep the net
 // worth as the base.
-export const DASHBOARD_OVERVIEW_SOURCE_VERSION = 32;
+// Bumped from 32→33: variations.monthly / yearly have no percentage from a snapshot at or below zero, and carry the euro from one
+// of 0 € (2027-01-02) — a stored summary would keep «+0,00 €», no year, or a percentage with its sign turned over.
+export const DASHBOARD_OVERVIEW_SOURCE_VERSION = 33;
 // The materialized summary is stale when invalidated, of another source version, computed on an
 // earlier Italian DAY (the payload is the day's: the current/previous month and the month-end
 // projection are read from «today»), or older than this. Every mutation of an input already

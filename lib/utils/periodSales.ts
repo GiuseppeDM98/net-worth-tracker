@@ -293,10 +293,11 @@ export type TaxedGrowth = 'flat' | 'eroded';
 
 export function resolveTaxedGrowth(input: {
   delta: number;
-  deltaPct: number;
+  /** `null` when the period opened at or below zero: no percentage, so never «flat». */
+  deltaPct: number | null;
   salesTax: number | null;
 }): TaxedGrowth | null {
   const { delta, deltaPct, salesTax } = input;
   if (delta < 0 || !isMaterialSalesTax(salesTax, delta) || salesTax! < delta) return null;
-  return Math.abs(deltaPct) < FLAT_PERIOD_PCT ? 'flat' : 'eroded';
+  return deltaPct !== null && Math.abs(deltaPct) < FLAT_PERIOD_PCT ? 'flat' : 'eroded';
 }

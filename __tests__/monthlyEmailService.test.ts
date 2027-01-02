@@ -1208,6 +1208,16 @@ describe('buildMonthlyEmailData', () => {
     expect(result!.periodType).toBe('monthly');
   });
 
+  // The mock answers both periods with the same snapshot: one of 0 € is a figure, none is not (emailNarrative.ts).
+  it('keeps a previous snapshot of 0 € as a figure', async () => {
+    collectionMocks['monthly-snapshots'] = { empty: false, docs: [{ data: () => ({ totalNetWorth: 0, liquidNetWorth: 0, byAssetClass: {} }) }] };
+    collectionMocks['expenses'] = { docs: [] };
+    collectionMocks['dividends'] = { docs: [] };
+
+    const result = await buildMonthlyEmailData('user-1', 2025, 3);
+    expect(result).toMatchObject({ previousNetWorth: 0, netWorthDelta: 0, netWorthDeltaPct: 0 });
+  });
+
   it('sums income and expense amounts correctly', async () => {
     collectionMocks['monthly-snapshots'] = {
       empty: false,

@@ -256,7 +256,7 @@ export function buildAssistantPeriodVerdict(input: AssistantPeriodInput, today: 
   const running = kind === 'ytd' || (kind === 'year' && partial);
 
   // The value alone: there is no earlier snapshot to measure the change against.
-  if (netWorth.delta === null || netWorth.deltaPct === null) {
+  if (netWorth.delta === null) {
     if (kind === 'month') {
       const monthName = monthSubject(selector, today, false);
       return {
@@ -287,7 +287,7 @@ export function buildAssistantPeriodVerdict(input: AssistantPeriodInput, today: 
   const tone = resolveTone(netWorth.delta, savings);
   const subject = kind === 'month' ? monthSubject(selector, today, true) : String(selector.year);
   const headline = resolveHeadline(kind, tone, subject, partial, savings);
-  const change: Narrative = [prose(': '), signedCurrency(netWorth.delta), prose(' ('), signedPercent(netWorth.deltaPct), prose(')')];
+  const change: Narrative = [prose(': '), signedCurrency(netWorth.delta), prose(' ('), netWorth.deltaPct === null ? prose('—') : signedPercent(netWorth.deltaPct), prose(')')];
 
   let sentence: Narrative;
   if (kind === 'month') {

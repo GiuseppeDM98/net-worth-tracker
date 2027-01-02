@@ -18,6 +18,7 @@ import { adminDb } from '@/lib/firebase/admin';
 import { Timestamp } from 'firebase-admin/firestore';
 import { MONTH_NAMES } from '@/lib/constants/months';
 import { getItalyMonthBoundsUtc } from '@/lib/utils/dateHelpers';
+import { netWorthChangePct } from '@/lib/utils/cents';
 import {
   aggregateExpenses,
   type EmailPeriodType,
@@ -26,7 +27,7 @@ import {
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-/** A single metric's absolute and relative change. `pctChange` is null when the base is 0. */
+/** A single metric's absolute and relative change. `pctChange` is null when the base is 0, and for the net worth below it too. */
 export interface MetricDelta {
   absChange: number;
   pctChange: number | null;
@@ -189,6 +190,13 @@ export function computeDelta(
   return { absChange, pctChange };
 }
 
+/** The net worth's own: no percentage from a base at or below zero, like the rest of the email (`netWorthChangePct`). */
+function computeNetWorthDelta(current: number | null, baseline: number | null): MetricDelta | null {
+  if (current === null || baseline === null) return null;
+  const absChange = current - baseline;
+  return { absChange, pctChange: netWorthChangePct(baseline, absChange) };
+}
+
 /** Builds a comparison set (NW/income/expenses/savings) of `current` against a baseline period. */
 function buildComparisonSet(
   baselineLabel: string,
@@ -197,7 +205,7 @@ function buildComparisonSet(
 ): ComparisonSet {
   return {
     baselineLabel,
-    netWorth: computeDelta(current.netWorth, baseline.netWorth),
+    netWorth: computeNetWorthDelta(current.netWorth, baseline.netWorth),
     income: computeDelta(current.totalIncome, baseline.totalIncome),
     expenses: computeDelta(current.totalExpenses, baseline.totalExpenses),
     savings: computeDelta(current.savings, baseline.savings),

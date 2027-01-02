@@ -576,6 +576,7 @@ describe('Dettaglio readings', () => {
     expect(plain(describeYearlyVariation(rows.slice(0, 2), 2026))).toBe("Il 2025 è stato l'anno migliore (+29.700 €, +15,0%).");
     expect(plain(describeYearlyVariation(rows.slice(2), 2026))).toBe('Il 2026 è a +21.400 € da gennaio.');
     expect(plain(describeYearlyVariation([{ ...rows[2], baseline: { year: 2026, month: 3 } }], 2026))).toBe('Il 2026 è a +21.400 € da aprile.');
+    expect(plain(describeYearlyVariation([{ year: '2024', variation: 5000, variationPercentage: null }], 2026))).toBe("Il 2024 è stato l'anno migliore (+5000 €).");
     expect(plain(describeYearlyVariation([{ year: '2024', variation: -2000, variationPercentage: -1.5 }], 2026))).toBe('Nessun anno chiuso in crescita; il peggiore è stato il 2024 (−2000 €).');
     expect(describeYearlyVariation([], 2026)).toBeNull();
   });

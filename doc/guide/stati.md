@@ -1,6 +1,6 @@
 # Stati: caricamento, vuoto, zero, errore
 
-> **When to open this guide** — anyone touching `lib/utils/statesNarrative.ts` (`AbsenceKind`, `resolveSurfaceState`, `describeReadFailure`, `describeLastSuccessfulRead`, `describeFreshness`), `lib/utils/freshness.ts` + `lib/hooks/useFreshness.ts` (the «old but present» reading), `components/ui/{skeleton,empty-state,error-notice,tile-grid-skeleton}.tsx`, `components/ui/sonner.tsx` (the severity of a toast), or wiring a loading · empty · zero · failed branch on any surface. `AGENTS.md` keeps the stub with the essentials; here is the full rule. File: § *Files* below.
+> **When to open this guide** — anyone touching `lib/utils/statesNarrative.ts` (`AbsenceKind`, `resolveSurfaceState`, `describeReadFailure`, `describeLastSuccessfulRead`, `describeFreshness`), `lib/utils/freshness.ts` + `lib/hooks/useFreshness.ts` (the «old but present» reading), `components/ui/{skeleton,empty-state,error-notice,tile-grid-skeleton,verdict-skeleton}.tsx`, `components/ui/sonner.tsx` (the severity of a toast), or wiring a loading · empty · zero · failed branch on any surface. `AGENTS.md` keeps the stub with the essentials; here is the full rule. File: § *Files* below.
 
 ## Files
 
@@ -25,6 +25,9 @@ Moved here from `CLAUDE.md` → *Key Files* on 2026-09-19.
   records), «Apri Patrimonio» on Allocazione (no assets) — never the owner's action itself. The three links share
   `EMPTY_OWNER_LINK_CLASS` (`components/ui/empty-state.tsx`: 44px high on a phone, the compact 32px from `desktop:`),
   held by `__tests__/emptyOwnerLinks.test.ts`; the Primi passi screens (doc/guide/primi-passi.md § Stati vuoti).
+- **A costume may draw beside an absence and in a wait, never in place of either** (2027-01-01, temi.md § Il costume): 64px on the left of
+  `EmptyState`'s words, which do not change; a drawing at the right of the verdict's bars of `TileGridSkeleton`, from `tablet:` up, inside the one
+  `role="status"` and `aria-hidden`. In a theme without a drawing `EmptyState`'s DOM is what it was, and the skeleton's bars stand alone in a row. «Measured zero» and `ErrorNotice` keep their form in every theme.
 - **`resolveSurfaceState({ loading, failed })` is the ONE decision on which of the four states a surface is in**, and
   `loading` wins over `failed` because React Query re-enters `isLoading` while it retries — a retry is an attempt, not
   a verdict. What it exists to stop is `loading || !data`, the collapse that made the Panoramica pulse **forever** on a

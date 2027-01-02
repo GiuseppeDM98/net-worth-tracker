@@ -31,7 +31,7 @@
 import { isDemoUid } from '@/lib/utils/demoAccount';
 
 /** Bump on any breaking change to a persisted payload's shape — see the header. */
-export const PERSIST_CACHE_VERSION = '2';
+export const PERSIST_CACHE_VERSION = '3';
 
 /**
  * Seven days (owner, 2026-12-05). A persisted cache older than this is discarded whole on restore, and so is each

@@ -5,7 +5,9 @@
  * theme declares none of the properties and draws nothing. Nothing here imports a component, so this module
  * is safe on the server and in the node tests.
  */
-import type { ReactNode, SVGProps } from 'react';
+import type { ComponentType, ReactNode, SVGProps } from 'react';
+import type { OverviewMonthWords } from '@/lib/utils/overviewDay';
+import type { DashboardOverviewPayload } from '@/types/dashboardOverview';
 
 /**
  * Every property a costume theme declares in `[data-theme="<id>"] [data-costume-scope]` (the ones that
@@ -72,9 +74,10 @@ export const COSTUME_SCOPE_PROPERTIES = [
   '--costume-tip-background',
   '--costume-tip-border',
   '--costume-tip-shadow',
+  '--costume-piece-height',
 ] as const;
 
-// The control properties, the generated fill and the tooltips' three (`components/ui/charts/chartTip.ts`) are read ONLY through a `var()` whose fallback is today's value: «off» is `initial`,
+// The control properties, the generated fill, the tooltips' three (`components/ui/charts/chartTip.ts`) and the piece's height are read ONLY through a `var()` whose fallback is today's value: «off» is `initial`,
 // guaranteed-invalid, so the fallback applies — a bare `var()` would make the declaration invalid (radius 0).
 /** `rounded-full` unless a costume squares its pills (temi.md § Il costume). Same computed value as today. */
 export const COSTUME_PILL_RADIUS_CLASS = 'rounded-[var(--costume-control-pill-radius,calc(infinity*1px))]';
@@ -126,9 +129,12 @@ export const chartPaint = (slot: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9): string => `
 /** A paint at an alpha: the token mixed with nothing, so it follows the theme and the mode. */
 export const paintAt = (paint: string, percent: number): string => `color-mix(in oklch, ${paint} ${percent}%, transparent)`;
 
+/** The hand of a drawing: width, caps, joins, never a colour. */
+export type CostumeHand = Pick<SVGProps<SVGSVGElement>, 'strokeWidth' | 'strokeLinecap' | 'strokeLinejoin' | 'shapeRendering' | 'style'>;
+
 export interface CostumeEmblems {
-  /** The hand of every emblem: width, caps, joins, never a colour. */
-  hand: Pick<SVGProps<SVGSVGElement>, 'strokeWidth' | 'strokeLinecap' | 'strokeLinejoin' | 'shapeRendering' | 'style'>;
+  /** The hand of every emblem. */
+  hand: CostumeHand;
   /** The mark of a page without its own. */
   fallback: EmblemArt;
   pages: Partial<Record<EmblemPage, EmblemArt>>;
@@ -147,10 +153,46 @@ export interface CostumeChart {
 /** Past this many points the marks would touch one another: the line stays alone. */
 export const HERO_POINT_MARKS_MAX = 24;
 
+/** What the Panoramica hands to a piece. */
+export interface CostumePieceProps {
+  overview: DashboardOverviewPayload;
+  /** How the page names the month and the year of these figures: on a clock of its own a piece left open past midnight would disagree. */
+  words: OverviewMonthWords;
+}
+
+/** The side of the drawing beside an absence's words, in px. */
+export const EMPTY_ART_SIZE = 64;
+
+export interface CostumeEmptyArt {
+  hand: CostumeHand;
+  art: EmblemArt;
+}
+
+/** The box every wait's drawing is right-aligned in: no costume's drawing is wider or taller. */
+export const WAIT_ART_BOX = { width: 176, height: 46 } as const;
+
+export interface CostumeWaitArt {
+  viewBox: string;
+  /** The drawing's own size, within `WAIT_ART_BOX`. */
+  width: number;
+  height: number;
+  hand: CostumeHand;
+  /** What is always drawn: the ground, the five steps unlit. */
+  base: ReactNode;
+  /** The five steps lit, drawn over `base` in reading order. */
+  steps: readonly [ReactNode, ReactNode, ReactNode, ReactNode, ReactNode];
+}
+
 /** What a costume draws with React: fetched with `import()` only by who wears it (ColorThemeContext). */
 export interface CostumeParts {
   emblems: CostumeEmblems;
   chart?: CostumeChart;
+  /** The Panoramica's piece, as tall as the registry's `piece.height`. */
+  piece?: ComponentType<CostumePieceProps>;
+  /** The drawing beside an absence's words (`EmptyState`). */
+  empty?: CostumeEmptyArt;
+  /** The drawing beside the verdict's bars while a page loads (`TileGridSkeleton`). */
+  wait?: CostumeWaitArt;
 }
 
 /** The art beside a page's name: the page's own over the costume's; none while the parts load. */

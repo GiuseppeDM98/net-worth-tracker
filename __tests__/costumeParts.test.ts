@@ -7,6 +7,10 @@
  * Seen red on 2026-12-31: the loaders' case with `cyberpunk` given a costume in the registry and no loader; the literal
  * scan with a path stroked `#c8a24a`; the paint case with the arguments of `color-mix` swapped; the one-door case with
  * `theme-costume.tsx` importing Egeo's module.
+ *
+ * What the registry says of a costume before its module arrives — a piece and its height, a drawing beside an absence, one in
+ * a wait — is what the module brings, and what the stylesheet sizes. Seen red on 2027-01-01: Orbita's `piece` set to `null`
+ * in the registry; `--costume-piece-height: 40px` in its scope block.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
@@ -17,8 +21,9 @@ vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: null }) }));
 vi.mock('@/lib/services/userPreferencesService', () => ({ getUserPreferences: vi.fn(), setUserPreferences: vi.fn() }));
 
 import { COSTUME_LOADER_THEMES } from '@/contexts/ColorThemeContext';
-import { COSTUME_THEMES } from '@/lib/constants/colorTheme';
-import { COSTUME_PAINT, chartPaint, paintAt, resolveEmblem, type CostumeParts, type EmblemArt } from '@/lib/constants/themeCostume';
+import { COLOR_THEME_META, COSTUME_THEMES } from '@/lib/constants/colorTheme';
+import { COSTUME_PAINT, WAIT_ART_BOX, chartPaint, paintAt, resolveEmblem, type CostumeParts, type EmblemArt } from '@/lib/constants/themeCostume';
+import { themeBlockBody } from './themeBlocks';
 
 const ROOT = resolve(__dirname, '..');
 const COSTUMES_FOLDER = 'components/costumes';
@@ -43,6 +48,28 @@ describe('the costumes’ modules', () => {
     expect(parts.emblems.fallback.viewBox).toMatch(/^0 0 \d+ \d+$/);
     expect(parts.emblems.fallback.body).toBeTruthy();
     expect(parts.emblems.hand.strokeWidth).toBeGreaterThan(0);
+  });
+
+  it.each([...COSTUME_THEMES])('%s: the registry announces what the module brings', async (theme) => {
+    const meta = COLOR_THEME_META[theme].costume!;
+    const parts = ((await import(`../components/costumes/${theme}.tsx`)) as { default: CostumeParts }).default;
+    expect({ piece: meta.piece !== null, empty: meta.emptyArt, wait: meta.waitArt }).toEqual({
+      piece: Boolean(parts.piece),
+      empty: Boolean(parts.empty),
+      wait: Boolean(parts.wait),
+    });
+    if (!parts.wait) return;
+    expect(parts.wait.steps).toHaveLength(5);
+    expect(parts.wait.width).toBeLessThanOrEqual(WAIT_ART_BOX.width);
+    expect(parts.wait.height).toBeLessThanOrEqual(WAIT_ART_BOX.height);
+  });
+
+  it.each([...COSTUME_THEMES])('%s: the stylesheet gives the piece’s slot the registry’s height', (theme) => {
+    const declared = /--costume-piece-height:\s*([^;]+);/.exec(themeBlockBody(`[data-theme="${theme}"] [data-costume-scope]`) ?? '')?.[1];
+    const piece = COLOR_THEME_META[theme].costume!.piece;
+    expect(declared).toBe(piece ? `${piece.height}px` : 'initial');
+    // One height for both modes: the box is in the HTML before anything knows which is on.
+    expect(themeBlockBody(`.dark[data-theme="${theme}"] [data-costume-scope]`) ?? '').not.toContain('--costume-piece-height');
   });
 
   it('should paint with no colour literal', () => {

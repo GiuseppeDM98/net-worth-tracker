@@ -140,6 +140,7 @@ component (in the module) only draws its model. The slot is 87px high (`COLOR_TH
 ## 5. Constraints and traps
 
 - **The labels of this series never enter the code** (index rule 2).
+- **«quest'anno» in the attachment's selector is the clock's word**: on a copy of last year's figures it is wrong. The piece takes the page's `words` (C41), as Tramonto's does.
 - **A four-digit amount has no thousands dot**: `Intl`'s it-IT groups from five digits («1780 €», «25.720 €»). The comp writes «1.780 €»; the app's formatters, which the piece calls, do not.
 - **No literal colour under `components/costumes/`** (the scan of `__tests__/costumeParts.test.ts`): a tone the costume needs and no token gives is `--costume-accent`, declared in the scope blocks.
 - **Every figure stays Geist Mono**, a digit inside a heading included (`.costume-figure`, `components/ui/heading-text.tsx`); a piece prints its figures in `font-mono`, outside any heading.

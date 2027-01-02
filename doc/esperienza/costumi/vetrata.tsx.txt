@@ -1,6 +1,6 @@
 /** Vetrata's parts (DESIGN.md → The Costume Rule): the page emblems, the hero curve's marks, the piece, the drawing beside an absence, the wait. */
 import { Fragment } from 'react';
-import { TILE_EYEBROW_CLASS } from '@/components/ui/tile';
+import { TILE_EYEBROW_CLASS } from '@/lib/constants/tileEyebrow';
 import type { RosePane } from './vetrata.piece';
 import { COSTUME_PAINT, HERO_POINT_MARKS_MAX, chartPaint, paintAt, type CostumeParts, type CostumePieceProps } from '@/lib/constants/themeCostume';
 import { selectYearRose } from './vetrata.piece';

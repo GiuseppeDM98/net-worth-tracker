@@ -41,13 +41,13 @@ export interface PatrimonioVerdictInput {
   /** Current calendar month, 1-12. */
   month: number;
   totalValue: number;
-  monthlyVariation: { value: number; percentage: number } | null;
+  monthlyVariation: { value: number; percentage: number | null } | null;
   /**
    * Since the first snapshot of the year; null without one, absent on an older caller. Its
    * sentence opens what a phone keeps behind «Il perché» (2026-10-14; doc/guide/patrimonio.md
    * § Composizione mobile).
    */
-  yearlyVariation?: { value: number; percentage: number } | null;
+  yearlyVariation?: { value: number; percentage: number | null } | null;
   /** `overviewMonthWords().inYear`: «nel 2026» on a payload of another year; absent, «da inizio anno». */
   yearWords?: string;
   isNewATH: boolean;
@@ -284,7 +284,7 @@ export function buildPatrimonioVerdict(input: PatrimonioVerdictInput): Patrimoni
       prose(': '),
       signedCurrency(input.monthlyVariation.value),
       prose(' ('),
-      signedPercent(input.monthlyVariation.percentage),
+      input.monthlyVariation.percentage === null ? prose('—') : signedPercent(input.monthlyVariation.percentage),
       prose(`) su ${monthInSentence(previousMonthIndex(input.month))}`),
     );
   }
@@ -296,7 +296,9 @@ export function buildPatrimonioVerdict(input: PatrimonioVerdictInput): Patrimoni
   const yearly = input.yearlyVariation ?? null;
   if (yearly) {
     const yearWords = input.yearWords ?? 'da inizio anno';
-    sentence.push(prose(` ${yearWords.charAt(0).toUpperCase()}${yearWords.slice(1)} `), signedPercent(yearly.percentage), prose(' ('), signedCurrency(yearly.value), prose(').'));
+    sentence.push(prose(` ${yearWords.charAt(0).toUpperCase()}${yearWords.slice(1)} `));
+    if (yearly.percentage === null) sentence.push(signedCurrency(yearly.value), prose(' (—).'));
+    else sentence.push(signedPercent(yearly.percentage), prose(' ('), signedCurrency(yearly.value), prose(').'));
   }
 
   // The top mover explains the MARKET half, not the month (the Panoramica's driver clause says the

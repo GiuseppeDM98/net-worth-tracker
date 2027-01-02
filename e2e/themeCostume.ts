@@ -139,3 +139,38 @@ export async function expectEmblem(page: Page, costume: Costume, route: EmblemRo
   if (expected === 'planet') expect(emblem.circles, `${costume} · ${route}: the planet`).toBe(1);
   else expect(emblem.paths, `${costume} · ${route}: its art`).toEqual([expected]);
 }
+
+/** The place of a costume's piece under the Panoramica's header (`CostumePieceSlot`). */
+export const PIECE_SLOT = '[data-costume-piece]';
+
+interface PieceWatch {
+  /** Every height the piece's box stood at, in px; `null` for a frame with the page's first line and no box. */
+  slot: (number | null)[];
+  /** Every top, in the layout, of the line under it: the verdict's headline, or the bar that stands for it. */
+  line: number[];
+}
+
+/**
+ * Reads the piece's box and the line under it at every frame, from the document's first: a jump before the hydration is
+ * over by the time a test looks. Not the sum of `layout-shift`: the page's label moves once beside its emblem, at the
+ * hydration, above the box (doc/guide/temi.md § Per-page blind spots). The line is read by its offsets, which leave a
+ * transform out: the verdict enters from 16px below, transparent, and a frame caught there is no move of the page.
+ */
+export async function watchPiece(page: Page): Promise<() => Promise<PieceWatch>> {
+  await page.addInitScript(() => {
+    const watch = { slot: [] as (number | null)[], line: [] as number[] };
+    (window as unknown as { __piece: typeof watch }).__piece = watch;
+    const note = <T>(seen: T[], value: T) => { if (!seen.includes(value)) seen.push(value); };
+    const layoutTop = (element: HTMLElement | null): number => (element ? element.offsetTop + layoutTop(element.offsetParent as HTMLElement | null) : 0);
+    const sample = () => {
+      const line = document.querySelector('main [style*="page-verdict"]')?.querySelector<HTMLElement>('h2, [data-slot="skeleton"]');
+      if (line && line.getBoundingClientRect().height > 0) {
+        note(watch.slot, document.querySelector('[data-costume-piece]')?.getBoundingClientRect().height ?? null);
+        note(watch.line, layoutTop(line));
+      }
+      requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
+  });
+  return () => page.evaluate(() => (window as unknown as { __piece: PieceWatch }).__piece);
+}

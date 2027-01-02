@@ -1,4 +1,4 @@
-import { goalsInProgress } from '@/lib/utils/overviewSummary';
+import { goalsInProgress } from '@/lib/utils/costumePiece';
 import type { DashboardOverviewPayload } from '@/types/dashboardOverview';
 
 /** How many goals the greenhouse shows; the others are counted. */

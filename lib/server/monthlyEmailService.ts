@@ -61,6 +61,7 @@ import {
 import { printChartHexForAssetClass } from '@/lib/constants/printTokens';
 import { ACCRUED_DIVIDEND_TYPE } from '@/lib/utils/accruedRows';
 import { cachedFormatCurrencyEUR, formatEuroMinus, formatPercentageIt } from '@/lib/utils/formatters';
+import { netWorthChangePct } from '@/lib/utils/cents';
 import { isIncomeBelowZero } from '@/lib/utils/savingsRate';
 import { getItalyDateIso, getItalyMonthBoundsUtc, isItalyDayAfter } from '@/lib/utils/dateHelpers';
 import { budgetReviewWindow, budgetReviewYear as closedBudgetYear } from '@/lib/utils/budgetReview';
@@ -142,9 +143,11 @@ export interface MonthlyEmailData {
   year: number;
   month: number;   // for monthly: 1-12; for yearly: 12
   currentNetWorth: number;
-  previousNetWorth: number;
+  /** `null` without a snapshot of the period before; a 0 € one is a figure. */
+  previousNetWorth: number | null;
   netWorthDelta: number;
-  netWorthDeltaPct: number;
+  /** `null` without one, or from one at or below zero (`netWorthChangePct`). */
+  netWorthDeltaPct: number | null;
   liquidNetWorth: number;
   byAssetClass: Record<string, number>;
   previousByAssetClass: Record<string, number>;
@@ -1050,10 +1053,9 @@ export async function buildPeriodEmailData(
   const previous = realPrevDocs.length > 0 ? realPrevDocs[0].data() : null;
 
   const currentNetWorth: number = current.totalNetWorth ?? 0;
-  const previousNetWorth: number = previous?.totalNetWorth ?? 0;
-  const netWorthDelta = currentNetWorth - previousNetWorth;
-  const netWorthDeltaPct =
-    previousNetWorth !== 0 ? (netWorthDelta / Math.abs(previousNetWorth)) * 100 : 0;
+  const previousNetWorth: number | null = previous ? (previous.totalNetWorth ?? 0) : null;
+  const netWorthDelta = currentNetWorth - (previousNetWorth ?? 0);
+  const netWorthDeltaPct = previousNetWorth === null ? null : netWorthChangePct(previousNetWorth, netWorthDelta);
 
   const byAssetClass: Record<string, number> = current.byAssetClass ?? {};
   const previousByAssetClass: Record<string, number> = previous?.byAssetClass ?? {};
@@ -1268,7 +1270,7 @@ const RANKED_ROWS_SHOWN = 6;
  * without a measure: an unattributable effect is not a zero one.
  */
 function marketEffectOf(data: MonthlyEmailData): number | null {
-  if (data.previousNetWorth <= 0) return null;
+  if (data.previousNetWorth === null) return null;
   return data.periodDrivers?.market ?? null;
 }
 
@@ -1570,7 +1572,7 @@ export function generateEmailHtml(data: MonthlyEmailData, comparisonData?: Perio
 
   // ── Patrimonio ──
   const netWorthFigures: EmailKeyFigure[] = [{ label: 'Liquido', value: formatEur(data.liquidNetWorth) }];
-  if (data.previousNetWorth > 0) {
+  if (data.previousNetWorth !== null) {
     netWorthFigures.push({
       label: periodBaselineHeading(period),
       value: formatEur(data.previousNetWorth),
@@ -1589,7 +1591,7 @@ export function generateEmailHtml(data: MonthlyEmailData, comparisonData?: Perio
       }),
       body: emailHero(formatEur(data.currentNetWorth)) + emailKeyFigures(netWorthFigures),
       footer: describeMarketSplit({
-        delta: data.previousNetWorth > 0 ? data.netWorthDelta : null,
+        delta: data.previousNetWorth !== null ? data.netWorthDelta : null,
         marketEffect,
         savings,
         salesTax: data.periodSales?.estimatedTax ?? null,

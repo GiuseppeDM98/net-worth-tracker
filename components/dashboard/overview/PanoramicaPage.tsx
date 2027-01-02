@@ -35,7 +35,6 @@ import {
   monthSavingsRate,
   OVERVIEW_PATRIMONIO_ID,
   OVERVIEW_SECTION_IDS,
-  selectResourceBar,
   verdictNamesMarket,
 } from '@/lib/utils/overviewSummary';
 import { useMobileSections, type SectionSpec } from '@/lib/hooks/useMobileSections';
@@ -60,7 +59,7 @@ import {
   resolveHeroValueClass,
   type PatrimonioLiftedBlock,
 } from '@/components/dashboard/overview/PatrimonioTile';
-import { ResourceBar } from '@/components/dashboard/overview/ResourceBar';
+import { CostumePieceSlot } from '@/components/dashboard/overview/CostumePieceSlot';
 import { SintesiTile } from '@/components/dashboard/overview/SintesiTile';
 import { CashflowTile } from '@/components/dashboard/overview/CashflowTile';
 import { ComposizioneTile } from '@/components/dashboard/overview/ComposizioneTile';
@@ -426,6 +425,7 @@ export function PanoramicaPage({ fromStage = false, openedAt }: PanoramicaPagePr
     return (
       <PageContainer>
         {pageChrome}
+        <CostumePieceSlot overview={null} />
         <TileGridSkeleton />
       </PageContainer>
     );
@@ -553,8 +553,8 @@ export function PanoramicaPage({ fromStage = false, openedAt }: PanoramicaPagePr
           freshness={freshness}
         />
 
-        {/* A costume theme's four-figure bar, at ≥ 1440 only: nothing in any other theme (DESIGN.md → The Costume Rule). */}
-        <ResourceBar figures={selectResourceBar(overview, monthWords)} />
+        {/* A costume's piece, at ≥ 1440 only: nothing in a theme without one (DESIGN.md → The Costume Rule). */}
+        <CostumePieceSlot overview={overview} words={monthWords} />
 
         {/* The stage: the verdict over the grid; on a tablet in landscape the answer on the left
             (verdict and THE tile) and the index on the right (lib/utils/tabletComposition.ts). */}
@@ -877,7 +877,7 @@ export function PanoramicaSeedStage({ seed }: { seed: PanoramicaSeed }) {
           // The snapshot button's box without a control: the header row is as tall as the page's.
           actions={<span aria-hidden="true" className="block h-11 desktop:h-9" />}
         />
-        <ResourceBar figures={selectResourceBar(seed.overview, monthWords)} />
+        <CostumePieceSlot overview={seed.overview} words={monthWords} />
         <div className={STAGE_WRAPPER_CLASS}>
           <div className={STAGE_CLASS}>
             <div data-stage="verdict" className={cn('pt-1', VERDICT_CELL_CLASS)}>

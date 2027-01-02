@@ -19,9 +19,6 @@
  * answers and the projection tests red; Costi answering with the strip's «+3000,00 €» → the
  * Lifted-Figure test red.
  *
- * Falsified on 2026-11-22, one at a time, on `selectResourceBar` (the resource bar's four figures): `decimals: 0` on
- * «Patrimonio» → the identity with the hero's text red; the `totalValue <= 0` gate dropped → the negative-total case red.
- *
  * Falsified on 2026-12-15 on the «Primi passi» row: absent flags read as zeros → the payload without the flags
  * named «Prossimo: il primo strumento» instead of nothing, red.
  */
@@ -59,10 +56,8 @@ import {
   OVERVIEW_PATRIMONIO_ID,
   OVERVIEW_SECTION_IDS,
   selectOverviewStrip,
-  selectResourceBar,
   verdictNamesMarket,
 } from '@/lib/utils/overviewSummary';
-import { cachedFormatCurrencyEUR, formatEuroMinus, formatSignedPercentIt, withTypographicMinus } from '@/lib/utils/formatters';
 import { VERDICT_REST_SECTION } from '@/lib/utils/mobileSections';
 import { formatStripFigure, liftedBlocks, validateStrip, type StripFigure } from '@/lib/utils/verdictStrip';
 import type { DashboardOverviewExpenseStats, DashboardOverviewPayload } from '@/types/dashboardOverview';
@@ -219,6 +214,9 @@ describe('selectOverviewStrip', () => {
     const noSnapshots = selectOverviewStrip(makeOverview({ variations: { monthly: null, yearly: null } }), THIS_MONTH);
     expect(noSnapshots[0]).toMatchObject({ value: null, reason: 'nessuno snapshot prima di questo mese' });
     expect(noSnapshots[1]).toMatchObject({ value: null, reason: "nessuno snapshot da cui contare l'anno" });
+    const total = makeOverview().metrics.totalValue;
+    const fromZero = selectOverviewStrip(makeOverview({ variations: { monthly: null, yearly: { value: total, percentage: null } } }), THIS_MONTH);
+    expect(fromZero[1]).toMatchObject({ value: null, reason: "l'anno parte da 0 €" });
 
     // No income so far (the salary still in the calendar): the lived reading exists and has no rate.
     const salaryTomorrow = selectOverviewStrip(
@@ -235,7 +233,6 @@ describe('selectOverviewStrip', () => {
   // Seen red (2026-12-30) with the label and the reason left at «questo mese».
   it('names the month of a payload restored from last month', () => {
     expect(selectOverviewStrip(makeOverview(), LAST_MONTH).slice(0, 2).map((cell) => cell.label)).toEqual(['A dicembre', 'Nel 2026']);
-    expect(selectResourceBar(makeOverview(), LAST_MONTH)[3].label).toBe('Nel 2026');
     const noSnapshots = selectOverviewStrip(makeOverview({ variations: { monthly: null, yearly: null } }), LAST_MONTH);
     expect(noSnapshots[0].reason).toBe('nessuno snapshot prima di dicembre');
     const asides = describeOverviewAsides(makeOverview({ expenseStats: { ...STATS, topExpenseCategories: [], topIncomeCategories: [] } }), LAST_MONTH);
@@ -477,60 +474,6 @@ describe('describeOverviewClosedAnswers (the landscape index)', () => {
     expect(projectCashflowMonthEnd(STATS.currentMonth, 0, 30)).toBeNull();
     expect(annualPortfolioCostTotal({ annualPortfolioCost: 300, annualStampDuty: 380 })).toBe(680);
     expect(liquidityShare(20000, 130000, 0)).toBeNull();
-  });
-});
-
-/** The resource bar of a costume theme (2026-11-22): each cell is the text a tile prints for the same quantity. */
-describe('selectResourceBar', () => {
-  const bar = (overrides: Partial<DashboardOverviewPayload> = {}, metrics: Partial<DashboardOverviewPayload['metrics']> = {}) =>
-    selectResourceBar(makeOverview({ metrics: { ...makeOverview().metrics, totalValue: 250000, cashNetWorth: 25000, ...metrics }, ...overrides }), THIS_MONTH);
-  const savings = (net: number): DashboardOverviewExpenseStats => ({ ...STATS, currentMonth: { ...STATS.currentMonth, net } });
-  const yearly = (percentage: number) => ({ monthly: { value: 3000, percentage: 1.6 }, yearly: { value: 15000, percentage } });
-  const cells = (figures: ReturnType<typeof selectResourceBar>) => figures.map((figure) => cellText(figure as StripFigure));
-  // What each tile's own formatter prints: the hero's and Sintesi's form, the Cashflow tile's, the year's chip.
-  const heroText = (value: number) => plain(withTypographicMinus(value, cachedFormatCurrencyEUR(Math.abs(value))));
-
-  it('prints the four figures in the order of the bar, with the invented figures of the spec', () => {
-    const figures = bar({ expenseStats: savings(900), variations: yearly(6.4) });
-    expect(figures.map((figure) => figure.label)).toEqual(['Patrimonio', 'Liquidità', 'Risparmio', 'Da inizio anno']);
-    expect(cells(figures)).toEqual(['250.000,00 €', '25.000,00 €', '900 €', '+6,40%']);
-  });
-
-  it("repeats each tile's text: the hero, the Sintesi row, the Cashflow figure and the year's chip", () => {
-    const figures = bar({ expenseStats: savings(900), variations: yearly(6.4) });
-    expect(cells(figures)).toEqual([heroText(250000), heroText(25000), plain(formatEuroMinus(900)), plain(formatSignedPercentIt(6.4, 2))]);
-  });
-
-  it('prints a negative liquidity with the typographic minus, as the Sintesi row does', () => {
-    const figures = bar({}, { cashNetWorth: -1200 });
-    expect(cells(figures)[1]).toBe('−1200,00 €');
-    expect(cells(figures)[1]).toBe(heroText(-1200));
-  });
-
-  it('prints a year at zero as «0,00%», in the cell and in the chip', () => {
-    const figures = bar({ variations: yearly(0) });
-    expect(cells(figures)[3]).toBe('0,00%');
-    expect(cells(figures)[3]).toBe(plain(formatSignedPercentIt(0, 2)));
-  });
-
-  it('prints a negative saving as «−1200 €» (Intl groups from five digits), uncoloured', () => {
-    const figures = bar({ expenseStats: savings(-1200) });
-    expect(cells(figures)[2]).toBe('−1200 €');
-    expect(cells(figures)[2]).toBe(plain(formatEuroMinus(-1200)));
-    expect(formatStripFigure(figures[2] as StripFigure)).not.toHaveProperty('sign');
-  });
-
-  it('names the reason of a figure it cannot measure, never a zero', () => {
-    const figures = bar({ expenseStats: null, variations: { monthly: null, yearly: null } });
-    expect(figures[2]).toMatchObject({ value: null, reason: 'nessun movimento nel mese' });
-    expect(figures[3]).toMatchObject({ value: null, reason: "nessuno snapshot da cui contare l'anno" });
-    expect(figures[3].reason).toBe(selectOverviewStrip(makeOverview({ variations: { monthly: null, yearly: null } }), THIS_MONTH)[1].reason);
-  });
-
-  it('is absent with no asset, and with a total at or below zero (Sintesi prints no rows there)', () => {
-    expect(selectResourceBar(makeOverview({ flags: { ...makeOverview().flags, assetCount: 0 } }), THIS_MONTH)).toEqual([]);
-    expect(bar({}, { totalValue: -5000 })).toEqual([]);
-    expect(bar({}, { totalValue: 0 })).toEqual([]);
   });
 });
 

@@ -249,10 +249,11 @@ function pluralise(count: number, singular: string, plural: string): string {
 export interface PeriodEmailVerdictInput {
   period: EmailPeriod;
   currentNetWorth: number;
-  /** 0 when no earlier snapshot exists — there is then no baseline and no delta to state. */
-  previousNetWorth: number;
+  /** `null` without an earlier snapshot — there is then no baseline and no delta to state; a 0 € one is a figure. */
+  previousNetWorth: number | null;
   netWorthDelta: number;
-  netWorthDeltaPct: number;
+  /** `null` from a snapshot at or below zero. */
+  netWorthDeltaPct: number | null;
   totalIncome: number;
   /** Always a positive magnitude, following `calculateTotalExpenses`. */
   totalExpenses: number;
@@ -291,7 +292,7 @@ export interface PeriodEmailVerdictInput {
  */
 function resolveHeadline(input: PeriodEmailVerdictInput): { headline: string; tone: VerdictTone } {
   const subject = periodSubject(input.period);
-  const hasBaseline = input.previousNetWorth > 0;
+  const hasBaseline = input.previousNetWorth !== null;
   const savings = input.totalIncome - input.totalExpenses;
 
   if (!hasBaseline) {
@@ -310,6 +311,8 @@ function resolveHeadline(input: PeriodEmailVerdictInput): { headline: string; to
     if (taxedGrowth) {
       return { headline: taxedGrowthHeadline(subject, taxedGrowth, input.sales, 'è cresciuto'), tone: 'warning' };
     }
+    // Nothing moved, as an account still at 0 €: no growth to credit or to qualify.
+    if (printsAsZero(input.netWorthDelta)) return { headline: `${subject} è in pari.`, tone: 'neutral' };
     if (isIncomeBelowZero(input.totalIncome)) {
       return { headline: `${subject} è cresciuto, ma le entrate sono state sotto zero.`, tone: 'warning' };
     }
@@ -348,7 +351,7 @@ function resolveHeadline(input: PeriodEmailVerdictInput): { headline: string; to
  */
 export function buildPeriodEmailVerdict(input: PeriodEmailVerdictInput): PageVerdictModel {
   const { headline, tone } = resolveHeadline(input);
-  const hasBaseline = input.previousNetWorth > 0;
+  const hasBaseline = input.previousNetWorth !== null;
   const savings = input.totalIncome - input.totalExpenses;
 
   const sentence: Narrative = [prose('Il patrimonio vale '), euro(input.currentNetWorth)];
@@ -358,7 +361,7 @@ export function buildPeriodEmailVerdict(input: PeriodEmailVerdictInput): PageVer
       prose(': '),
       signedEuro(input.netWorthDelta),
       prose(' ('),
-      signedPercent(input.netWorthDeltaPct),
+      input.netWorthDeltaPct === null ? prose('—') : signedPercent(input.netWorthDeltaPct),
       prose(`) ${periodBaselineAfter('su', input.period)}`),
     );
   }
@@ -419,19 +422,21 @@ export function buildPeriodEmailVerdict(input: PeriodEmailVerdictInput): PageVer
  */
 export function describeNetWorthTile(input: {
   period: EmailPeriod;
-  previousNetWorth: number;
+  /** `null` without an earlier snapshot; a 0 € one is a figure. */
+  previousNetWorth: number | null;
   netWorthDelta: number;
-  netWorthDeltaPct: number;
+  /** `null` from a snapshot at or below zero. */
+  netWorthDeltaPct: number | null;
 }): Narrative {
-  if (input.previousNetWorth <= 0) {
+  if (input.previousNetWorth === null) {
     return [prose('Non c’è un periodo precedente da cui misurare la variazione.')];
   }
+  if (printsAsZero(input.netWorthDelta)) return [prose(`Rispetto ${periodBaselineAfter('a', input.period)} non è cambiato.`)];
   const verb = input.netWorthDelta >= 0 ? 'è salito' : 'è sceso';
   return [
     prose(`Rispetto ${periodBaselineAfter('a', input.period)} ${verb} di `),
     signedEuro(input.netWorthDelta),
-    prose(', il '),
-    signedPercent(input.netWorthDeltaPct),
+    ...(input.netWorthDeltaPct === null ? [prose(' (—)')] : [prose(', il '), signedPercent(input.netWorthDeltaPct)]),
     prose('.'),
   ];
 }
