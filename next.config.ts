@@ -48,6 +48,9 @@ const nextConfig: NextConfig = {
     // any other waits for the network instead of leaving the app for the browser's error page. Rollback is this line; what it
     // costs: doc/guide/panoramica.md § Per-page blind spots.
     useOffline: true,
+    // Every build starts cold: on 2027-01-02 Vercel restored the build cache of the day before, and production served the new
+    // JavaScript with the old stylesheet (doc/guide/server.md § Server Layer and API Authorization).
+    turbopackFileSystemCacheForBuild: false,
   },
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
